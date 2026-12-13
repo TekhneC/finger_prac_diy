@@ -14,8 +14,8 @@
  *   GND         <-> GND
  *
  * Load Cell (300kg S-type, tension-positive) -> CS1237 Sensor Side:
- *   Red   (E+) -> E+
- *   Black (E-) -> GND (adjacent to E+)
+ *   Red   (E+) -> ESP32 3V3 (leave module E+ open)
+ *   Black (E-) -> ESP32 GND (shared with ADC)
  *   White (S+) -> AIN+
  *   Green (S-) -> AIN-
  *   Yellow     -> Shield (tape off or connect to GND; NEVER touch 3.3V)

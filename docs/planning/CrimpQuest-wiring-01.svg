@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="960" viewBox="0 0 1600 960" role="img">
+<title>CrimpQuest · 模块接线图</title>
+<g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, Arial, sans-serif">
+<rect x="0" y="0" width="1600" height="960" rx="0" fill="#f3f6f9" stroke="none" stroke-width="2"/>
+<rect x="0" y="0" width="1600" height="126" rx="0" fill="#132e43" stroke="none" stroke-width="2"/>
+<text x="48" y="44" font-size="18" font-weight="700" fill="#88dbcf" text-anchor="start">CRIMPQUEST    /    HARDWARE     +     C3</text>
+<text x="48" y="96" font-size="36" font-weight="700" fill="#fff" text-anchor="start">模块之间怎样接线？</text>
+<text x="1548" y="54" font-size="24" font-weight="700" fill="#fff" text-anchor="end">01    /    02</text>
+<text x="1548" y="94" font-size="20" font-weight="400" fill="#cbdce6" text-anchor="end">功能示意   ·   不按比例   ·   焊盘位置以实板为准</text>
+<rect x="32" y="150" width="1536" height="540" rx="16" fill="#fff" stroke="none" stroke-width="2"/>
+<rect x="60" y="282" width="210" height="264" rx="14" fill="#edf4f7" stroke="#cedde6" stroke-width="2"/>
+<text x="165" y="324" font-size="24" font-weight="600" fill="#132e43" text-anchor="middle">单节锂电池</text>
+<text x="165" y="357" font-size="18" font-weight="400" fill="#486074" text-anchor="middle">3.7 V  /  带保护</text>
+<path d="M74 375h182" fill="none" stroke="#c5d5df" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="402" y="282" width="320" height="264" rx="14" fill="#edf4f7" stroke="#cedde6" stroke-width="2"/>
+<text x="562" y="324" font-size="24" font-weight="600" fill="#132e43" text-anchor="middle">XIAO ESP32C3</text>
+<text x="562" y="357" font-size="18" font-weight="400" fill="#486074" text-anchor="middle">主控  ·  USB-C 充电与刷写</text>
+<path d="M416 375h292" fill="none" stroke="#c5d5df" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="890" y="282" width="262" height="264" rx="14" fill="#edf4f7" stroke="#cedde6" stroke-width="2"/>
+<text x="1021" y="324" font-size="24" font-weight="600" fill="#132e43" text-anchor="middle">CS1237</text>
+<text x="1021" y="357" font-size="18" font-weight="400" fill="#486074" text-anchor="middle">外部 2.5 V 基准版</text>
+<path d="M904 375h234" fill="none" stroke="#c5d5df" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1330" y="282" width="202" height="264" rx="14" fill="#edf4f7" stroke="#cedde6" stroke-width="2"/>
+<text x="1431" y="324" font-size="24" font-weight="600" fill="#132e43" text-anchor="middle">S 型传感器</text>
+<text x="1431" y="357" font-size="18" font-weight="400" fill="#486074" text-anchor="middle">按现有线色标注</text>
+<path d="M1344 375h174" fill="none" stroke="#c5d5df" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M620 282V207H1390V282" fill="none" stroke="#c63542" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1020 207V282" fill="none" stroke="#c63542" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M620 546V626H1390V546" fill="none" stroke="#132e43" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1020 546V626" fill="none" stroke="#132e43" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="620" cy="282" r="8" fill="#c63542" stroke="white" stroke-width="2"/>
+<circle cx="1020" cy="207" r="8" fill="#c63542" stroke="white" stroke-width="2"/>
+<circle cx="1020" cy="282" r="8" fill="#c63542" stroke="white" stroke-width="2"/>
+<circle cx="1390" cy="282" r="8" fill="#c63542" stroke="white" stroke-width="2"/>
+<circle cx="620" cy="546" r="8" fill="#132e43" stroke="white" stroke-width="2"/>
+<circle cx="1020" cy="626" r="8" fill="#132e43" stroke="white" stroke-width="2"/>
+<circle cx="1020" cy="546" r="8" fill="#132e43" stroke="white" stroke-width="2"/>
+<circle cx="1390" cy="546" r="8" fill="#132e43" stroke="white" stroke-width="2"/>
+<text x="600" y="246" font-size="21" font-weight="700" fill="#c63542" text-anchor="end">3V3</text>
+<text x="1040" y="249" font-size="20" font-weight="400" fill="#c63542" text-anchor="start">VCC</text>
+<text x="1410" y="249" font-size="20" font-weight="400" fill="#c63542" text-anchor="start">红 E+</text>
+<text x="812" y="190" font-size="20" font-weight="600" fill="#c63542" text-anchor="middle">3.3 V 供电与激励</text>
+<text x="600" y="585" font-size="21" font-weight="700" fill="#132e43" text-anchor="end">GND</text>
+<text x="1040" y="585" font-size="20" font-weight="400" fill="#132e43" text-anchor="start">GND</text>
+<text x="1410" y="585" font-size="20" font-weight="400" fill="#132e43" text-anchor="start">黑 E−</text>
+<text x="807" y="662" font-size="20" font-weight="600" fill="#132e43" text-anchor="middle">公共地</text>
+<path d="M270 417H402" fill="none" stroke="#c63542" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="270" cy="417" r="8" fill="#c63542" stroke="white" stroke-width="2"/>
+<circle cx="402" cy="417" r="8" fill="#c63542" stroke="white" stroke-width="2"/>
+<text x="252" y="424" font-size="20" font-weight="600" fill="#c63542" text-anchor="end">正极 +</text>
+<text x="420" y="424" font-size="20" font-weight="600" fill="#c63542" text-anchor="start">BAT+</text>
+<path d="M270 487H402" fill="none" stroke="#132e43" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="270" cy="487" r="8" fill="#132e43" stroke="white" stroke-width="2"/>
+<circle cx="402" cy="487" r="8" fill="#132e43" stroke="white" stroke-width="2"/>
+<text x="252" y="494" font-size="20" font-weight="600" fill="#132e43" text-anchor="end">负极 −</text>
+<text x="420" y="494" font-size="20" font-weight="600" fill="#132e43" text-anchor="start">BAT−</text>
+<text x="336" y="391" font-size="17" font-weight="600" fill="#486074" text-anchor="middle">插接线束</text>
+<text x="458" y="530" font-size="16" font-weight="400" fill="#486074" text-anchor="middle">背面焊盘</text>
+<path d="M722 417H890" fill="none" stroke="#215db1" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="722" cy="417" r="8" fill="#215db1" stroke="white" stroke-width="2"/>
+<circle cx="890" cy="417" r="8" fill="#215db1" stroke="white" stroke-width="2"/>
+<text x="704" y="424" font-size="20" font-weight="600" fill="#215db1" text-anchor="end">D2 / GPIO4</text>
+<text x="908" y="424" font-size="20" font-weight="600" fill="#215db1" text-anchor="start">SCLK</text>
+<path d="M722 487H890" fill="none" stroke="#7144ad" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="722" cy="487" r="8" fill="#7144ad" stroke="white" stroke-width="2"/>
+<circle cx="890" cy="487" r="8" fill="#7144ad" stroke="white" stroke-width="2"/>
+<text x="704" y="494" font-size="20" font-weight="600" fill="#7144ad" text-anchor="end">D3 / GPIO5</text>
+<text x="908" y="494" font-size="20" font-weight="600" fill="#7144ad" text-anchor="start">DOUT</text>
+<text x="806" y="400" font-size="17" font-weight="600" fill="#215db1" text-anchor="middle">时钟</text>
+<text x="806" y="471" font-size="17" font-weight="600" fill="#7144ad" text-anchor="middle">双向数据</text>
+<path d="M1152 417H1330" fill="none" stroke="#486074" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1152 417H1330" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="1152" cy="417" r="8" fill="#486074" stroke="white" stroke-width="2"/>
+<circle cx="1330" cy="417" r="8" fill="#486074" stroke="white" stroke-width="2"/>
+<text x="1134" y="424" font-size="20" font-weight="600" fill="#486074" text-anchor="end">AIN+</text>
+<text x="1348" y="424" font-size="20" font-weight="600" fill="#486074" text-anchor="start">白 S+</text>
+<text x="1241" y="400" font-size="17" font-weight="600" fill="#486074" text-anchor="middle">白线</text>
+<path d="M1152 487H1330" fill="none" stroke="#10754d" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="1152" cy="487" r="8" fill="#10754d" stroke="white" stroke-width="2"/>
+<circle cx="1330" cy="487" r="8" fill="#10754d" stroke="white" stroke-width="2"/>
+<text x="1134" y="494" font-size="20" font-weight="600" fill="#10754d" text-anchor="end">AIN−</text>
+<text x="1348" y="494" font-size="20" font-weight="600" fill="#10754d" text-anchor="start">绿 S−</text>
+<text x="1241" y="470" font-size="17" font-weight="600" fill="#10754d" text-anchor="middle">绿线</text>
+<rect x="62" y="180" width="435" height="71" rx="12" fill="#fff3e1" stroke="none" stroke-width="2"/>
+<text x="82" y="209" font-size="20" font-weight="700" fill="#a96500" text-anchor="start">注意两处 E+</text>
+<text x="82" y="236" font-size="18" font-weight="400" fill="#a96500" text-anchor="start">传感器红线接 3V3，采集板 E+ 留空。</text>
+<text x="1020" y="521" font-size="17" font-weight="600" fill="#a96500" text-anchor="middle">板上 E+   ×   不接</text>
+<text x="1434" y="521" font-size="17" font-weight="600" fill="#a96500" text-anchor="middle">黄线单独绝缘</text>
+<rect x="32" y="712" width="502" height="175" rx="16" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="54" y="755" font-size="23" font-weight="700" fill="#006d67" text-anchor="start">01    电池接主控</text>
+<text x="54" y="805" font-size="20" font-weight="400" fill="#132e43" text-anchor="start">先核对插头极性，再接背面电池焊盘。</text>
+<text x="54" y="843" font-size="20" font-weight="400" fill="#132e43" text-anchor="start">电池不可直接接 3V3 或 5V。</text>
+<rect x="548" y="712" width="502" height="175" rx="16" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="570" y="755" font-size="23" font-weight="700" fill="#006d67" text-anchor="start">02    主控接采集板</text>
+<text x="570" y="805" font-size="20" font-weight="400" fill="#132e43" text-anchor="start">两根电源线，加两根数字信号线。</text>
+<text x="570" y="843" font-size="20" font-weight="400" fill="#132e43" text-anchor="start">XIAO 上找 D2、D3，别照搬 D4、D5。</text>
+<rect x="1064" y="712" width="502" height="175" rx="16" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="1086" y="755" font-size="23" font-weight="700" fill="#006d67" text-anchor="start">03    传感器分两路</text>
+<text x="1086" y="805" font-size="20" font-weight="400" fill="#132e43" text-anchor="start">红黑取电，白绿接入采集板。</text>
+<text x="1086" y="843" font-size="20" font-weight="400" fill="#132e43" text-anchor="start">黄线为屏蔽线，本图采用单独绝缘。</text>
+<text x="40" y="932" font-size="18" font-weight="400" fill="#486074" text-anchor="start">仅适用于本项目外部 2.5 V 基准版 CS1237   /   不含独立开关、电量检测或 PCB 走线</text>
+<text x="1552" y="932" font-size="18" font-weight="400" fill="#486074" text-anchor="end">CrimpQuest    ·    接线评审稿</text>
+</g>
+</svg>
+

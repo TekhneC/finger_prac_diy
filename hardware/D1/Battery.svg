@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 560" width="100%" style="max-height:78vh" font-family="Segoe UI,Microsoft Yahei,sans-serif" fill="#153535">
+<defs><linearGradient id="foil"><stop stop-color="#a6b6bb"/><stop offset=".43" stop-color="#f6f8f9"/><stop offset="1" stop-color="#bfced4"/></linearGradient></defs>
+<rect width="1000" height="560" rx="12" fill="#f0f5f2"/>
+<text x="42" y="43" font-size="15" fill="#15756b" font-weight="bold">CRIMPQUEST　/　05　　POWER</text>
+<text x="42" y="89" font-size="31" font-weight="bold">锂电池接线</text><text x="242" y="86" font-size="17">电气示意　·　焊盘位置和插头方向以实物为准</text>
+<g font-size="19" font-weight="bold" text-anchor="middle"><text x="156" y="143">① 带保护电池</text><text x="468" y="143">② 配对线束</text><text x="802" y="143">③ XIAO ESP32C3 背面</text></g>
+<rect x="64" y="174" width="184" height="203" rx="12" fill="url(#foil)" stroke="#acb7bd"/><rect x="219" y="174" width="29" height="203" rx="6" fill="#e6a839"/>
+<g text-anchor="middle"><text x="141" y="239" font-size="20" font-weight="bold">1S LiPo</text><text x="141" y="271" font-size="17">3.7 V</text><text x="141" y="300" font-size="16">1200 mAh</text><text x="141" y="331" font-size="14">Adafruit #258</text></g>
+<rect x="669" y="174" width="255" height="203" rx="14" fill="#21464a"/><rect x="880" y="239" width="61" height="69" rx="6" fill="url(#foil)"/><text x="910" y="279" text-anchor="middle" font-size="13">USB-C</text>
+<g stroke-width="8" fill="none"><path d="M242 236H715" stroke="#e33832"/><path d="M242 318H715" stroke="#202933"/></g>
+<g fill="#fefefe" stroke="#869a9d" stroke-width="2"><rect x="396" y="204" width="67" height="146" rx="6"/><rect x="466" y="207" width="70" height="140" rx="6"/></g>
+<path d="M416 236H516" stroke="#e33832" stroke-width="6"/><path d="M416 318H516" stroke="#202933" stroke-width="6"/><rect x="439" y="266" width="53" height="23" rx="3" fill="#bdcace"/>
+<g fill="#f9bf5d"><circle cx="715" cy="236" r="13"/><circle cx="715" cy="318" r="13"/></g>
+<g font-size="21" font-weight="bold" fill="white"><text x="746" y="244">BAT+</text><text x="746" y="326">BAT−</text></g>
+<g font-size="17" text-anchor="middle"><text x="317" y="217" fill="#bf2924">电池正极 +</text><text x="317" y="349">电池负极 −</text><text x="468" y="385">JST-PH 2P</text><text x="603" y="217" fill="#bf2924">接 BAT+</text><text x="603" y="349">接 BAT−</text></g>
+<rect x="40" y="410" width="920" height="123" rx="10" fill="#fff"/>
+<g font-size="18"><text x="62" y="444" font-weight="bold" fill="#b23c22">先断开 USB 和电池，再焊主板侧配对线。接入前用万用表确认极性，不能仅凭线色。</text>
+<text x="62" y="479">电池不接 3V3、5V 或 ADC 的 E+。USB-C 接入后由 XIAO 板载电路管理充电。</text>
+<text x="62" y="514">后仓插头 → 隔板右下缺口 → 钢体右侧线槽 → 主控背面。装壳时检查线皮、转弯和压线。</text></g></svg>
