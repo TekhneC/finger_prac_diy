@@ -1,0 +1,121 @@
+diff --git a/README.md b/README.md
+index ad3a616..3e2e55a 100644
+--- a/README.md
++++ b/README.md
+@@ -24,9 +24,9 @@
+   * 常规 `25.4mm` 宽板子：左排针插 **`a` 列**、右排针插 **`i` 列**，把最右侧的 **`j` 列**完整露出来。我们要用的 **`3V3`、`GND`、`D4`、`D5`** 全部在右侧同一排，直接从 `j` 列插杜邦线！
+   * *若实测板子略宽占满 `a`–`j` 列*：你买了 2 块 `MB102` 面包板，直接把两块面包板扣在一起跨接插上即可，两侧都能留出充足插孔。
+ * **CS1237 模块**（外部 2.5V 基准·向下焊排针，占 4 排）：跨中槽插在 **`b` 列** 和 **`i` 列**。
+-* **2 个 `5.08mm 2P` 螺丝端子**（拼接成 4P，占 7 排）：隔一孔插入面包板 `c` 列第 `24 / 26 / 28 / 30` 排，拧紧传感器 4 根彩线，再用 **4 根公对公杜邦线** 把这 4 排接到 `CS1237` 的传感器侧。
++* **两个 5.08 mm 双位端子**：右侧 c4/c2，左侧 h4/h2。电源分线，信号接采集板，见下图。
+ 
+-### 0.5 单片 400 孔面包板 1:1 位置与杜邦线示意图（实拍朝向版）
++### 0.5 单片 400 孔面包板 位置与接线示意图（Y 型分线方案）
+ 
+ ![单片400孔面包板接线示意图](./breadboard_wiring.svg)
+ 
+@@ -35,8 +35,8 @@
+ >   - `ESP32` 插 **`i30–i16` & `a30–a16`**（最左 `j` 列露空）
+ >   - `CS1237` 插 **`i13–i10` & `b13–b10`**（最左 `j` 列、最右 `a` 列均露空）
+ >   - **右绿端子** 插 **`c4 / c2`**（拧入红线/黑线）；**左绿端子** 插 **`h4 / h2`**（拧入白线/绿线）
+-> - **左侧 4 根杜邦线（全在 `j` 列，连 ESP32 ↔ CS1237）**：`j30(3V3)→j11(VCC)`、`j29(GND)→j10(GND)`、`j26(D4)→j13(SCLK)`、`j23(D5)→j12(DOUT)`。
+-> - **传感器 4 根杜邦线（端子 → CS1237 右侧 `a` 列）**：`a2(黑 E-)→a10(GND)`、`a4(红 E+)→a11(E+)`、`f2(绿 S-)→a12(AIN-)`、`f4(白 S+)→a13(AIN+)`。
++> - **两条 Y 型电源线**（分线实现示例）：j30 (3V3) 分至 j11 (VCC) 和 a4 (红)，j29 (GND) 分至 j10 (GND) 和 a2 (黑)。采集板 a11 (E+) 留空。
++> - **四条信号线**：j26 (D4) → j13 (SCLK)、j23 (D5) → j12 (DOUT)、f2 (绿) → a12 (AIN−)、f4 (白) → a13 (AIN+)。
+ 
+ ### 1. S型传感器 → 供电与信号接线（已实测验证！）
+ > ⚠️ **关键实测避坑**：`CS1237` 外部 2.5V 基准板载的 `E+` 挂在 `TL431` 基准源后方，直接带 `750Ω` 传感器会把 2.5V 基准拉垮到 `0.8V`！因此**必须将传感器红/黑供电线直接接到 ESP32 的 `3V3` / `GND`，让 `CS1237` 的 `E+` 引脚悬空不接**。
+@@ -51,7 +51,7 @@
+ 
+ *(原厂默认“绿正白负”是测压力为正；攀岩测拉力已按官方说明对调为“白接 AIN+、绿接 AIN-”。)*
+ 
+-### 2. CS1237 控制侧（右排 4 针）→ ESP32 30Pin 右侧排针（4 根杜邦线）
++### 2. CS1237 控制侧（右排 4 针）→ ESP32 30Pin 右侧排针（两路电源分支、两根信号线）
+ 
+ | CS1237 控制侧引脚 | ESP32 30Pin 引脚（均在右侧排针） | 说明 |
+ | :--- | :--- | :--- |
+@@ -60,7 +60,7 @@
+ | `SCLK` | **`D4`**（GPIO 4） | 串行时钟 |
+ | `DOUT` | **`D5`**（GPIO 5） | 双向数据线（兼 DRDY） |
+ 
+-*(全程共需 **8 根** 10cm 公对公杜邦线，上电前务必双人复查 `3V3` 与 `GND` 没有接反。)*
++*(全程共需 **两条 Y 型分线和四条信号线**，上电前务必双人复查 `3V3` 与 `GND` 没有接反。)*
+ 
+ ---
+ 
+diff --git a/breadboard_wiring.svg b/breadboard_wiring.svg
+index 7ae2b0b..c4ea6d3 100644
+--- a/breadboard_wiring.svg
++++ b/breadboard_wiring.svg
+@@ -10,7 +10,7 @@
+ 
+   <!-- Title -->
+   <text x="480" y="36" text-anchor="middle" font-size="22" font-weight="700" fill="#0F172A">实拍朝向 1:1 面包板接线示意图（顶部 30 排 → 底部 1 排）</text>
+-  <text x="480" y="60" text-anchor="middle" font-size="13" fill="#475569">完全匹配你的照片方向：USB-C 朝上 · 左侧 j~f 列 · 右侧 e~a 列 · 左右各放 1 个 5.08mm 2P 绿端子</text>
++  <text x="480" y="60" text-anchor="middle" font-size="13" fill="#475569">MVP 分线示例：USB-C 朝上 · 左侧 j~f 列 · 右侧 e~a 列 · 左右各放 1 个 5.08mm 2P 绿端子</text>
+ 
+   <!-- Breadboard Body -->
+   <rect x="260" y="88" width="440" height="940" rx="12" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5" filter="url(#shadow)"/>
+@@ -140,7 +140,7 @@
+     <g font-size="11" font-weight="700" text-anchor="end">
+       <text x="596" y="635.5" fill="#FFFFFF">AIN+</text>
+       <text x="596" y="665" fill="#86EFAC">AIN-</text>
+-      <text x="596" y="694.5" fill="#FCA5A5">E+</text>
++      <text x="596" y="694.5" fill="#FCA5A5">E+ 空</text>
+       <text x="596" y="724" fill="#E2E8F0">GND</text>
+     </g>
+     <g fill="#FDE047">
+@@ -186,7 +186,7 @@
+ 
+   <!-- Left Callout Box -->
+   <rect x="16" y="210" width="154" height="170" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+-  <text x="93" y="234" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0F172A">左侧 4 根杜邦线</text>
++  <text x="93" y="234" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0F172A">主控侧接线</text>
+   <text x="93" y="250" text-anchor="middle" font-size="10.5" fill="#64748B">(全插最左 j 列)</text>
+   <g font-size="11.5" font-weight="600">
+     <text x="28" y="278" fill="#DC2626">● j30 → j11 (3V3)</text>
+@@ -196,13 +196,13 @@
+   </g>
+ 
+   <!-- ==================== 5. SENSOR DUPONT WIRES (Terminals -> CS1237 a col) ==================== -->
+-  <!-- Wire 5: Right Terminal Row 2 (a2) -> CS1237 GND (a10) BLACK -->
+-  <path d="M 636 956 L 730 956 L 730 720 L 636 720" fill="none" stroke="#1E293B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+-  <circle cx="636" cy="956" r="5" fill="#1E293B"/><circle cx="636" cy="720" r="5" fill="#1E293B"/>
++  <!-- GND Y branch -->
++  <path d="M 636 956 L 653 956 L 653 832 L 276 832 L 276 720 L 185 720" fill="none" stroke="#1E293B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
++  <circle cx="636" cy="956" r="5" fill="#1E293B"/><circle cx="185" cy="720" r="5" fill="#1E293B"/>
+ 
+-  <!-- Wire 6: Right Terminal Row 4 (a4) -> CS1237 E+ (a11) RED -->
+-  <path d="M 636 897 L 705 897 L 705 690.5 L 636 690.5" fill="none" stroke="#EF4444" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+-  <circle cx="636" cy="897" r="5" fill="#EF4444"/><circle cx="636" cy="690.5" r="5" fill="#EF4444"/>
++  <!-- 3V3 Y branch -->
++  <path d="M 636 897 L 642 897 L 642 813 L 294 813 L 294 690.5 L 210 690.5" fill="none" stroke="#EF4444" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
++  <circle cx="636" cy="897" r="5" fill="#EF4444"/><circle cx="210" cy="690.5" r="5" fill="#EF4444"/>
+ 
+   <!-- Wire 7: Left Terminal Row 2 (f2) -> CS1237 AIN- (a12) GREEN -->
+   <path d="M 444 956 L 480 956 L 480 795 L 755 795 L 755 661 L 636 661" fill="none" stroke="#16A34A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+@@ -214,13 +214,13 @@
+ 
+   <!-- Right Callout Box: Sensor Dupont Wires -->
+   <rect x="794" y="600" width="152" height="170" rx="8" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.5"/>
+-  <text x="870" y="624" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0F172A">传感器 4 根杜邦线</text>
+-  <text x="870" y="640" text-anchor="middle" font-size="10.5" fill="#64748B">(端子 → 右侧 a 列)</text>
++  <text x="870" y="624" text-anchor="middle" font-size="12.5" font-weight="700" fill="#0F172A">传感器接线</text>
++  <text x="870" y="640" text-anchor="middle" font-size="10.5" fill="#64748B">电源使用 Y 型分线</text>
+   <g font-size="11.5" font-weight="600">
+     <text x="806" y="668" fill="#475569">● f4 → a13 (AIN+)</text>
+     <text x="806" y="694" fill="#16A34A">● f2 → a12 (AIN-)</text>
+-    <text x="806" y="720" fill="#DC2626">● a4 → a11 (E+)</text>
+-    <text x="806" y="746" fill="#1E293B">● a2 → a10 (GND)</text>
++    <text x="806" y="720" fill="#DC2626">● a4 → 3V3 分支</text>
++    <text x="806" y="746" fill="#1E293B">● a2 → GND 分支</text>
+   </g>
+ 
+   <!-- ==================== 6. SENSOR COLOR WIRE CALLOUTS INTO SCREW TERMINALS ==================== -->
+@@ -243,5 +243,5 @@
+   <!-- Footer Banner -->
+   <rect x="60" y="1044" width="840" height="58" rx="8" fill="#FEF2F2" stroke="#FCA5A5" stroke-width="1.5"/>
+   <text x="480" y="1068" text-anchor="middle" font-size="12.5" font-weight="700" fill="#991B1B">⚠️ 端子接线 3 步：1.逆时针拧松顶部螺丝 → 2.传感器沾锡铜头塞进侧面方口 → 3.顺时针拧紧并轻拉确认不脱</text>
+-  <text x="480" y="1090" text-anchor="middle" font-size="11.5" fill="#B91C1C">通电前务必拔掉 USB 线；确认左侧 j30(3V3)→j11(VCC) 与 j29(GND)→j10(GND) 没有接反后再插电！</text>
++  <text x="480" y="1090" text-anchor="middle" font-size="11.5" fill="#B91C1C">断电接线 · j30 分至 j11 和 a4，j29 分至 j10 和 a2。圆点表示 Y 型线束分支，交叉无点不相连。a11 留空！</text>
+ </svg>

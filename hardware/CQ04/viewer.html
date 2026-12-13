@@ -1,0 +1,107 @@
+<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>CrimpQuest · 04 / 装配评审</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#203336;font:14px/1.5 "Segoe UI","Microsoft Yahei",sans-serif;background:#f6f7f2}header,nav,.line,footer,.controls{display:flex;align-items:center;gap:9px}header{height:66px;background:#142b30;color:white;padding:0 3vw}header b{font:700 22px Arial;letter-spacing:-.8px}header i{color:#cefa60;font:900 26px Arial;letter-spacing:-3px;margin-right:6px}small,.micro{font:600 11px Consolas,monospace;letter-spacing:1px}header small{color:#99b4b9;margin-left:12px}.sp{flex:1}em{font-style:normal;font-size:12px;border-radius:6px;background:#eff3dc;color:#4e6122;padding:5px 9px}main{display:grid;grid-template-columns:minmax(0,1fr) 350px;height:calc(100dvh - 66px)}section{position:relative;overflow:hidden;background:radial-gradient(ellipse,#f6faf7aa,#d6e1df88),radial-gradient(#b8c9c6 1px,transparent 1px) 0 0/21px 21px}canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+aside{background:#fff;border-left:1px solid #d4ded9;padding:22px;overflow:auto}
+h1,h2,p{margin:0}h1{font-size:23px;letter-spacing:-.7px}h2{font-size:16px}p{font-size:13px;color:#597072;line-height:1.7}button{color:inherit;font:inherit;cursor:pointer;background:white;border:1px solid #d2dddb;border-radius:7px;padding:7px 12px}button:hover{background:#edf6df}button.on,.primary{background:#203d40;color:#fff;border-color:transparent}.primary:hover{background:#396260}
+.top{position:absolute;left:4%;top:4%;pointer-events:none}.top h1{font-size:clamp(20px,2.5vw,33px);margin:4px 0}.micro{color:#457973}.controls{position:absolute;top:4%;right:4%;gap:5px}.controls button{padding:6px 10px;font-size:13px}
+.bottom{position:absolute;bottom:3%;left:50%;transform:translateX(-50%);width:min(92%,540px);text-align:center}nav{border:1px solid #d0d9d6;border-radius:12px;background:#fffe;padding:8px;box-shadow:0 6px 20px #243e4412;margin-top:8px}input{accent-color:#177567;min-width:50px;flex:1;width:80px}nav button{border-color:transparent;white-space:nowrap}#percent{font:13px Consolas;min-width:39px}.hint{color:#526869;font-size:12px}
+.details{background:#eff4f0;padding:15px;border-radius:10px;margin:14px 0}.details b{display:block;color:#11685b;font-size:14px;margin:4px 0}.details .line{margin-top:10px}.details button{padding:5px 10px;font-size:12px}
+.row{display:flex;align-items:center;gap:8px;border-bottom:1px solid #edf0ec;height:39px}.row button{border:0;padding:5px 8px;text-align:left;background:transparent;font-size:13px}.row:hover,.row.active{background:#e8f3ee}.row.active{box-shadow:inset 3px 0 #148573}.row.off{opacity:.46}.row span{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 9px}.row small{color:#728883}.row .toggle{color:#387468;font-size:12px}.text{color:#147467;border:0;padding:4px;background:transparent;font-size:12px}footer{margin-top:17px;border-top:1px solid #ddd;padding-top:12px;flex-wrap:wrap}#warning{color:#805521;font-size:12px;margin-top:14px}a{color:#186d65;text-decoration:none;font-size:12px}
+@media(max-width:950px){main{grid-template-columns:minmax(0,1fr) 308px}.controls{top:100px;right:3%}.top{top:2%}aside{padding:14px}}
+@media(max-width:720px){main{display:block;height:auto}section{height:69dvh;min-height:485px}header{height:54px}header small{display:none}header b{font-size:19px}.controls{top:81px}.top p{font-size:11px}.top h1{font-size:19px;margin:1px 0}.bottom{bottom:10px}nav{gap:2px;padding:5px}nav button{padding:7px}aside{border:0}.controls button{padding:4px 8px}}
+</style>
+<header><i>///</i><b>CrimpQuest</b><small>PRODUCT ENGINEERING　 /　 REV 04</small><div class=sp></div><em>装配评审 · 未定型</em></header>
+<main><section id=stage><canvas id=cv></canvas>
+<div class=top><div class=micro>01　/　ASSEMBLY</div><h1>便携式指力计</h1><p>壳体 66 × 74 × 48 mm　·　上下吊环外露</p></div>
+<div class=controls><button id=iso>轴测</button><button id=frontV>正面</button><button id=sideV>侧面</button><button id=backV>背面</button><button id=reset>复位</button></div>
+<div class=bottom><div class=hint>拖动旋转　·　滚轮缩放　·　点选零件查看参数</div>
+<nav><button id=closeV>合拢</button><input aria-label="拆解程度" type=range id=range min=0 max=100 value=62><span id=percent></span><button class=primary id=openV>完全拆解</button><button id=minus>−</button><button id=plus>＋</button></nav></div></section>
+<aside><div class=line><h2>装配清单</h2><div class=sp></div><button class=text id=show>显示全部</button></div><div id=list></div>
+<div class=details><h2 id=title></h2><b id=spec></b><p id=desc></p><div class=line><button id=solo>单独查看</button><button id=hide>移除</button><button id=all>恢复装配</button></div></div>
+<p id=warning>尺寸单位为 mm。螺纹、紧固件、线束和元件细节简化。不可据此判定承载能力或直接投产。</p>
+<footer><button id=snap>保存当前视图</button><button id=measure>尺寸标注</button></footer>
+</aside></main>
+<script>/*MODEL*/</script><script>
+const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d'),rgba=h=>parseInt(h.slice(1),16)
+let yaw=-1.02,pitch=.31,zoom=1,sel=-1,expl=.9,mask=parts.map(()=>true),showMM=false,anim=0,w,h,img,depth,ids,scheduled=false
+const scene=parts.map(p=>p.mesh.map(([a,b,c,color])=>{
+ let [x,y,z]=b.map((v,i)=>v-a[i]),[u,v,t]=c.map((v,i)=>v-a[i]),nx=y*t-z*v,ny=z*u-x*t,nz=x*v-y*u,m=Math.hypot(nx,ny,nz)||1
+ return [a,b,c,rgba(color),nx/m,ny/m,nz/m]}))
+function draw(){
+ scheduled=false
+ let ratio=Math.min(1.5,devicePixelRatio),W=Math.round(cv.clientWidth*ratio),H=Math.round(cv.clientHeight*ratio)
+ if(!W||!H)return
+ if(w!==W||h!==H){cv.width=w=W;cv.height=h=H;img=ctx.createImageData(w,h);depth=new Float32Array(w*h);ids=new Int16Array(w*h)}
+ let pixels=img.data;pixels.fill(0);depth.fill(-9999);ids.fill(-1)
+ let A=Math.cos(yaw),B=Math.sin(yaw),C=Math.cos(pitch),D=Math.sin(pitch)
+ let one=mask.filter(Boolean).length===1,offset=one?parts[mask.indexOf(true)].d:0
+ let sc=Math.min((h-(w/ratio<620?160:126)*ratio)/205,w/(125+expl*221))*zoom
+ let mx=w/2-(one?0:17*B*expl*sc),my=h/2+(w/ratio<620?17:0)*ratio
+ let shift=0
+ function project([x,y,z]){z+=shift;let k=z*A-x*B;return [mx+sc*(x*A+z*B),my-sc*(y*C-k*D),y*D+k*C]}
+ for(let id=0;id<scene.length;id++){
+ if(!mask[id]||id===11&&!mask[0]&&!one)continue
+ shift=(parts[id].d-offset)*expl
+ for(let [a,b,c,col,nx,ny,nz] of scene[id]){
+ let k=nz*A-nx*B,Z=ny*D+k*C;if(Z<=0)continue
+ let X=nx*A+nz*B,Y=ny*C-k*D,dot=-.43*X+.72*Y+.54*Z
+ let f=.64+.41*Math.max(0,dot)+.09*Z+.12*Y+(sel===id?.14:0)
+ let gl=48*Math.pow(Math.max(0,-.23*X+.39*Y+.89*Z),22)
+ let R=(col>>16)*f+gl,G=((col>>8)&255)*f+gl,Hc=(col&255)*f+gl
+ if(sel===id&&!one){R*=.88;G+=18;Hc+=6}
+ let [ax,ay,az]=project(a),[bx,by,bz]=project(b),[cx,cy,cz]=project(c)
+ let x0=Math.max(0,Math.ceil(Math.min(ax,bx,cx))),x1=Math.min(w-1,Math.floor(Math.max(ax,bx,cx))),y0=Math.max(0,Math.ceil(Math.min(ay,by,cy))),y1=Math.min(h-1,Math.floor(Math.max(ay,by,cy)))
+ let den=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);if(Math.abs(den)<1e-9)continue
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+ let u=((by-cy)*(x-cx)+(cx-bx)*(y-cy))/den
+ if(u<-.00001)continue
+ let v=((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/den
+ if(v<-.00001||u+v>1.00001)continue
+ let z=u*az+v*bz+(1-u-v)*cz,i=y*w+x
+ if(z<depth[i])continue
+ depth[i]=z;ids[i]=id;let j=i*4;pixels[j]=R;pixels[j+1]=G;pixels[j+2]=Hc;pixels[j+3]=255
+ }
+ }}
+ for(let i=w+1;i<w*h-w-1;i++)if(ids[i]>=0){
+ let e=Math.max(depth[i+1],depth[i-1],depth[i+w],depth[i-w])-depth[i]
+ let edge=ids[i+1]!=ids[i]||ids[i+w]!=ids[i]||ids[i-1]!=ids[i]||ids[i-w]!=ids[i]
+ let shade=edge?.76:e>1.5?.78:1
+ if(shade<1){let j=4*i;for(let k=0;k<3;k++)pixels[j+k]*=shade;if(edge&&ids[i]===sel){pixels[j]=29;pixels[j+1]=192;pixels[j+2]=154}}
+ }
+ ctx.putImageData(img,0,0)
+ $('measure').textContent=showMM?(yaw===0?'切至厚度':'关闭标注'):'尺寸标注';if(showMM){
+ ctx.font='bold '+13*ratio+'px Consolas';ctx.textAlign='center';ctx.fillStyle=ctx.strokeStyle='#136a63';ctx.lineWidth=ratio
+ let side=Math.abs(B)>.8,L=side?48:66
+ function dim(x,y,l,txt,rot){ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.beginPath();for(let t of [-1,1]){ctx.moveTo(t*24*ratio,0);ctx.lineTo(t*l/2,0);ctx.lineTo(t*l/2,5*ratio);ctx.lineTo(t*l/2,-5*ratio)}ctx.stroke();ctx.fillText(txt,0,4*ratio);ctx.restore()}
+ dim(mx+(side?-2:0)*sc,my-45*sc,L*sc,L+' mm',0);dim(mx+(L/2+9)*sc,my,74*sc,'74 mm',-Math.PI/2)
+ }}
+function render(){if(!scheduled){scheduled=true;requestAnimationFrame(draw)}}
+function ui(){
+ $('percent').textContent=Math.round(expl*100)+'%';$('range').value=Math.round(expl*100)
+ let p=parts[sel];$('title').textContent=p?p.name:'整机 · 结构评审';$('spec').textContent=p?p.spec:'66 × 76.2 × 48 · 不含吊环和锁母'
+ $('desc').textContent=p?p.note:'前部为载板，后部为独立电池仓。中间钢体沿上下方向受力，打印外壳只作保护。'
+ $('solo').disabled=$('hide').disabled=!p;$('hide').textContent=mask[sel]?'移除':'装回'
+ $('list').innerHTML=parts.map((p,i)=>'<div class="row '+(i===sel?'active ':'')+(mask[i]?'':'off')+'"><button class=sp data-i="'+i+'"><small>'+String(i+1).padStart(2,'0')+'</small><span style="background:'+p.mesh[0][3]+'"></span>'+p.name+'</button><button class=toggle data-t="'+i+'">'+(mask[i]?'移除':'装回')+'</button></div>').join('')
+ $('measure').classList.toggle('on',showMM);render()}
+function toggle(i){mask[i]=!mask[i];if(i===0)mask[11]=mask[0];if(i===11&&mask[i])mask[0]=true;sel=i;showMM=false;ui()}
+$('list').onclick=e=>{let b=e.target.closest('button');if(!b)return;if(b.dataset.i!=null){sel=+b.dataset.i;ui()}else toggle(+b.dataset.t)}
+$('hide').onclick=()=>toggle(sel);$('solo').onclick=()=>{mask=parts.map((_,i)=>i===sel);showMM=false;ui()}
+$('show').onclick=$('all').onclick=()=>{mask.fill(true);sel=-1;ui()}
+function view(y,p){yaw=y;pitch=p;showMM=false;zoom=1;ui()}
+$('iso').onclick=()=>view(-1.02,.31);$('frontV').onclick=()=>view(0,0);$('sideV').onclick=()=>view(-Math.PI/2,0);$('backV').onclick=()=>view(Math.PI,0)
+$('reset').onclick=()=>{anim++;expl=.9;mask.fill(true);sel=-1;view(-1.02,.31)}
+$('measure').onclick=()=>{if(showMM&&yaw!==0){showMM=false;ui();return}let side=showMM;anim++;expl=0;mask.fill(true);mask[5]=false;sel=-1;view(side?-Math.PI/2:0,0);showMM=true;ui()}
+function slide(v){let i=++anim,a=expl,t=performance.now();showMM=false;function step(now){if(i!==anim)return;let k=Math.min(1,(now-t)/430);expl=a+(v-a)*k*k*(3-2*k);$('range').value=Math.round(expl*100);$('percent').textContent=$('range').value+'%';render();if(k<1)requestAnimationFrame(step);else ui()}requestAnimationFrame(step)}
+$('openV').onclick=()=>slide(1);$('closeV').onclick=()=>slide(0)
+$('range').oninput=e=>{anim++;expl=e.target.value/100;showMM=false;ui()}
+function magnify(f){zoom=Math.max(.5,Math.min(5,zoom*f));render()}
+$('plus').onclick=()=>magnify(1.2);$('minus').onclick=()=>magnify(1/1.2)
+cv.onwheel=e=>{e.preventDefault();magnify(Math.exp(-e.deltaY*.001))}
+let down
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);down=[e.clientX,e.clientY,yaw,pitch]}
+cv.onpointermove=e=>{if(!down)return;let [x,y,a,b]=down;yaw=a+(e.clientX-x)*.009;pitch=Math.max(-1.55,Math.min(1.55,b+(e.clientY-y)*.009));showMM=false;render()}
+cv.onpointercancel=()=>down=null
+cv.onpointerup=e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<4){sel=ids[Math.floor(e.offsetY*h/cv.clientHeight)*w+Math.floor(e.offsetX*w/cv.clientWidth)]??-1}down=null;ui()}
+$('snap').onclick=()=>{draw();let a=document.createElement('a');a.href=cv.toDataURL();a.download='CQ04.png';a.click()}
+new ResizeObserver(render).observe(cv);ui()
+</script></html>
