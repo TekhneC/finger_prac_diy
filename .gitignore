@@ -15,3 +15,7 @@ build/
 *.elf
 *.map
 *.hex
+
+# Local offline builds and recordings
+/releases/GripFishing-*.html
+/releases/GripFishing-*.mp4

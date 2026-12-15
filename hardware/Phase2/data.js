@@ -1,6 +1,6 @@
 export const src={
 '01':['大洋传感 · DYLY-107','技术指标表 · 200 kg 标准款。特殊阻抗版本另核。','https://www.dysensor.com/Product/21.html'],
-'02':['商品尺寸图 · 用户提供','本对话第 1 张商品图，DYLY-107 正视及侧视。宽 25、高 35、厚 12，侧接头突出 13，2-M8，线径 3 mm。图中未给有效牙深和公差。'],
+'02':['供应商商品尺寸图 · DYLY-107','DYLY-107 正视及侧视。宽 25、高 35、厚 12，侧接头突出 13，2-M8，线径 3 mm。图中未给有效牙深和公差。'],
 '03':['Seeed Studio · XIAO Sense','规格表 · 普通 Sense，非 Plus。外形、电源、接口和存储。','https://jp.seeedstudio.com/Seeed-XIAO-BLE-Sense-nRF52840-p-5253.html'],
 '04':['Seeed Wiki · nRF52840','Pin Map、Battery Charging current、Resources 原理图与封装。核对实际板卡修订。','https://wiki.seeedstudio.com/XIAO_BLE/'],
 '05':['优信电子 · CS1237 模块','第 2 节引脚定义及接线说明。文章示例不能证明实物跳线状态。','https://www.cnblogs.com/YourCee/articles/20856089'],
@@ -13,7 +13,7 @@ export const src={
 '12':['CrimpQuest · 阶段决策','仓库 61a7a39，D0005、D0006。目标为轻量化、便携化，本阶段仅测拉力与时间。','https://github.com/TekhneC/finger_prac_diy/blob/61a7a39/governance/decisions/D0005.md'],
 '13':['CrimpQuest · MVP 对照','仓库 61a7a39，D0001 旧板供桥记录；开发优先级 P0 规定 5 / 10 kg、零漂的 MVP 目标。','https://github.com/TekhneC/finger_prac_diy/blob/61a7a39/governance/development_priorities.md'],
 '14':['CrimpQuest · MVP 固件','climbing_dyno_mvp.ino 第 6–7、38–44 行。640 Hz 与三点抽取仅作对照，旧板 REFO_OFF 配置不能直接沿用。','https://github.com/TekhneC/finger_prac_diy/blob/61a7a39/firmware/climbing_dyno_mvp/climbing_dyno_mvp.ino'],
-'15':['本次选型与模块照片说明','用户指定 XIAO Sense、优信无排针版、DYLY-107、603450、3240 和独立供桥。八脚顺序来自用户文字。第 2 张图为 E+、LM285D、R5/R7 电路，丝印与本板不同，不能据此判定接线。'],
+'15':['项目选型记录与模块照片','项目选型包括 XIAO Sense、优信无排针版、DYLY-107、603450、3240 和独立供桥。八脚顺序依据项目提供的引脚清单。对照模块照片显示 E+、LM285D、R5/R7 电路，丝印与本板不同，不能据此判定接线。'],
 D:['本版设计 · R01','本页作者提出的布局、尺寸和验证方法。坐标以壳体底面中心为原点，X 沿长边向 USB，Y 向上，Z 沿受力轴。模型以 mm 为单位。数值是设计输入，未经打样。'],
 C:['计算值 · 非实测','按对应行给出的算式及所引规格计算。电桥按 350 Ω 输入假设，3.3 V 激励和同值参考只用于条件估算。'],
 T:['待验证 · 未放行','尚无对应 SKU 的可靠图纸、试装记录或测试数据。橙色待核项不得作为制板或承载依据。']

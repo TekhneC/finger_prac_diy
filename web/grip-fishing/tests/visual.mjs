@@ -16,7 +16,7 @@ window.sway=draw.setSway;
 window.setGlow=draw.setCatchGlow;
 window.paint=(dt,phase,clock,progress=0,load=0)=>draw(dt,phase,clock,progress,load,()=>{});
 `},bundle:true,write:false,loader:{'.png':'dataurl'}});
-const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe',args:['--enable-unsafe-swiftshader']});
+const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),args:['--enable-unsafe-swiftshader']});
 try{
   const w=process.env.WIND?1920:Number(process.env.WIDTH)||1440;
   const p=await browser.newPage({viewport:{width:w,height:Math.round(w*9/16)}});

@@ -26,12 +26,15 @@ const fresh=()=>mvp.ready&&performance.now()-lastPacket<750;
 const goodRange=()=>Number.isFinite(+$('scale').value)&&+$('scale').value>0;
 const mvp=new MVP(rows=>{
   const now=performance.now();
-  if(active()&&mode==='ble'&&!paused&&(now-lastPacket>750||deviceUS!=null&&
-      (rows[0].us-deviceUS>gapUs||rows[0].us<=deviceUS)))lost('测量数据中断');
+  const recording=active()&&mode==='ble'&&!paused&&round?.phase!=='land';
+  if(recording&&now-lastPacket>750)return lost('测量数据中断');
   lastPacket=now;
   for(const sample of rows){
+    if(recording&&deviceUS!=null&&(sample.us<=deviceUS||sample.us-deviceUS>gapUs)){
+      return lost('测量数据中断');
+    }
     deviceUS=sample.us;kg=sample.kg;
-    if(active()&&mode==='ble'&&!paused){
+    if(recording){
       if(recordStart===null)recordStart=sample.us;
       records.push({us:sample.us-recordStart+segmentStart,kg});
       // Credit only contiguous device intervals during the fight, never a
@@ -40,6 +43,7 @@ const mvp=new MVP(rows=>{
         const elapsed=lastFightUS===null?0:sample.us-lastFightUS;
         if(elapsed>0&&elapsed<=gapUs)round.tick(elapsed/1e6,kg/limit);
         lastFightUS=sample.us;
+        if(round.phase==='land')return;
       }
     }
   }
@@ -268,7 +272,7 @@ function pause(title='已暂停',reason='放松双手，准备好后再继续。
   hide('log',records.length===0);modal('paused');if(alert)sound.cue('lost');
 }
 function resume(){
-  if(mode==='ble'&&phase!=='land'){
+  if(mode==='ble'&&round?.phase!=='land'){
     if(!fresh()){openDevice();return}
     // The CSV represents a session-local time axis. Preserve device intervals
     // inside each segment and encode the pause as an explicit data gap.
@@ -354,9 +358,9 @@ function frame(now){
     if(fresh()&&$('connection').textContent==='已连接，等待数据…')label('connection','已连接 · 实时预览');
     $('connect').disabled=connecting;$('tare').disabled=!fresh();$('useDevice').disabled=!fresh()||!goodRange();
   }
-  if(mode==='ble'&&active()&&phase!=='land'&&!paused&&!fresh())lost('未收到连续读数');
+  if(mode==='ble'&&active()&&round?.phase!=='land'&&!paused&&!fresh())lost('未收到连续读数');
   if(paused){
-    label('resume',mode==='ble'&&phase!=='land'&&!fresh()?'重新连接':'继续');
+    label('resume',mode==='ble'&&round?.phase!=='land'&&!fresh()?'重新连接':'继续');
   }else if(round){
     if(mode==='sim'&&phase==='fight'&&!drag)force=clamp(force+dt*(pressed?.48:-.31));
     if(mode==='ble')force=clamp(kg/limit);

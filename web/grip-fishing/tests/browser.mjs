@@ -1,8 +1,7 @@
 import {chromium} from 'playwright-core';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-const executablePath=process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const browser=await chromium.launch({executablePath,args:['--enable-unsafe-swiftshader']});
+const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),args:['--enable-unsafe-swiftshader']});
 const errors=[];
 try{
   const p=await browser.newPage({viewport:{width:1152,height:720}});

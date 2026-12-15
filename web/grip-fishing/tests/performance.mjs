@@ -15,7 +15,7 @@ const {outputFiles:[bundle]}=await build({stdin:{resolveDir:process.cwd(),conten
   const environment=new Environment({clock:()=>6.5,seed:37});
   window.draw=world(document.querySelector('canvas'),{fixedResolution:true,initialWeather:'original',environment});
 `},bundle:true,write:false,loader:{'.png':'dataurl'}});
-const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'})});
 const errors=[];
 try{
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1});

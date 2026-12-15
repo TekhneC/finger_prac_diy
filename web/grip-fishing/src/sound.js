@@ -52,7 +52,7 @@ export class Sound {
     const cues={fight:[680,1020],low:[280,470],high:[1160,770,530],good:[784],
       land:[660,440,330],catch:[523,659,784,1046],escape:[350,260],lost:[190,190,190]};
     cues[name]?.forEach((f,i)=>this.tone(f,f,name==='good'?.045:.115,name==='catch'?.89:.33,i*.135));
-    if(name==='fight'){this.lastBand='';this.next=this.ctx?.currentTime+.62}
+    if(name==='fight'){this.lastBand='';this.next=(this.ctx?.currentTime??0)+.62}
   }
   tick(b){
     if(!this.ctx||this.muted)return;
