@@ -1,0 +1,15 @@
+{
+  "name": "crimpquest-phase2",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node verify.cjs"
+  },
+  "devDependencies": {
+    "three": "0.170.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.0"
+  }
+}
