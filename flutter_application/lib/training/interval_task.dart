@@ -214,13 +214,18 @@ class IntervalSession {
     _lastSample = t;
   }
 
-  void endSet() {
+  void endSet({int? atMs}) {
+    // A delayed tap must not terminate the next pull or hand.
+    final start = phaseStart;
+    if (atMs != null) advance(atMs);
+    if (phaseStart != start) return;
     if (phase != TrainingPhase.pull) return;
     _savePull(now, '提前结束本组');
     _endSet(now);
   }
 
-  void finish() {
+  void finish({int? atMs}) {
+    if (atMs != null) advance(atMs);
     if (phase == TrainingPhase.finished) return;
     if (phase == TrainingPhase.pull) _savePull(now, '提前结束');
     phase = TrainingPhase.finished;

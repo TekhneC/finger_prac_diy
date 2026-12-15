@@ -34,26 +34,24 @@ class _SwipeBack extends StatefulWidget {
 }
 
 class _SwipeBackState extends State<_SwipeBack> {
-  Offset? origin;
-  int? pointer;
-  int started = 0;
+  double distance = 0;
+  final elapsed = Stopwatch();
+
   @override
-  Widget build(BuildContext context) => Listener(
+  Widget build(BuildContext context) => GestureDetector(
     behavior: HitTestBehavior.translucent,
-    onPointerDown: (e) {
-      origin = e.position;
-      pointer = e.pointer;
-      started = e.timeStamp.inMilliseconds;
+    dragStartBehavior: DragStartBehavior.down,
+    onHorizontalDragDown: (_) {
+      distance = 0;
+      elapsed
+        ..reset()
+        ..start();
     },
-    onPointerCancel: (_) => origin = null,
-    onPointerUp: (e) {
-      if (origin == null || pointer != e.pointer) return;
-      final delta = e.position - origin!;
-      origin = null;
-      final duration = e.timeStamp.inMilliseconds - started;
-      if (delta.dx < -72 &&
-          delta.dx.abs() > delta.dy.abs() * 2 &&
-          duration < 900 &&
+    onHorizontalDragUpdate: (d) => distance += d.delta.dx,
+    onHorizontalDragEnd: (_) {
+      elapsed.stop();
+      if (distance < -72 &&
+          elapsed.elapsedMilliseconds < 900 &&
           ModalRoute.isCurrentOf(context) == true) {
         Navigator.of(context).maybePop();
       }

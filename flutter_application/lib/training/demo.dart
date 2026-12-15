@@ -60,7 +60,7 @@ class Demo {
           if (l.records.length > pulls.length) {
             pulls.add(l.records.last['meanN'] as double);
           }
-          if (pulls.length == l.total) {
+          if (l.done) {
             result = l.dual ? '左右手各完成 20 次' : '完成 20 次轻负荷练习';
           }
         case 'critical':

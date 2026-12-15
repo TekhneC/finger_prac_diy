@@ -56,6 +56,23 @@ void main() {
       setRestMs: 1000,
     ),
   );
+  test('manual actions account for time since last sample and preserve phase boundaries', () {
+    final early = session()
+      ..sample(1500, 240)
+      ..endSet(atMs: 1599);
+    expect(early.pulls.single['durationMs'], 1599);
+    final stopped = session()
+      ..sample(9990, 240)
+      ..finish(atMs: 10020);
+    expect(stopped.now, 10020);
+    expect(stopped.pulls.single['reason'], '完成');
+    final delayed = session()
+      ..sample(9900, 240)
+      ..endSet(atMs: 16020);
+    expect(delayed.rep, 2);
+    expect(delayed.phase, TrainingPhase.pull);
+    expect(delayed.pulls, hasLength(1));
+  });
 
   test('work/rest boundaries, missing measurements, and final rest', () {
     final s = session();

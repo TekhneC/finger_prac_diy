@@ -57,14 +57,19 @@ class _DataPageState extends State<DataPage> {
   Future<String> backup() async {
     await TrainingLog.pending;
     if (TrainingLog.failed.isNotEmpty) return '请先重试未保存的记录';
-    final content = await TrainingLog.use((s) => s.backup());
+    var skipped = 0;
+    final content = await TrainingLog.use(
+      (s) => s.backup(onCurveSkipped: (_) => skipped++),
+    );
     final ok = await channel.invokeMethod<bool>('export', content);
-    return ok == true ? '备份已导出' : '已取消';
+    if (ok != true) return '已取消';
+    return skipped == 0 ? '备份已导出' : '备份已导出，$skipped 条曲线缺失或损坏，已保留对应摘要';
   }
 
   Future<String> restore() async {
     final content = await channel.invokeMethod<String>('import');
     if (content == null) return '已取消';
+    await TrainingLog.pending;
     final count = await TrainingLog.use((s) => s.restore(content));
     final p = await TrainingLog.use((s) => s.profile);
     if (mounted) {

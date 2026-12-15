@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/gestures.dart' show DragStartBehavior;
 
 import 'storage.dart';
 export 'storage.dart' show TrainingLog;
@@ -383,7 +384,7 @@ class _TrainingPageState extends State<TrainingPage>
         rightMax.clear();
         leftMax.clear();
         if (live) startDemo();
-        baseline.clear();
+        if (widget.project != Project.hold) baseline.clear();
         settingsMessage = null;
       });
       unawaited(rememberConditions());
@@ -397,8 +398,47 @@ class _TrainingPageState extends State<TrainingPage>
     }
   }
 
+  bool confirmingExit = false;
+
+  Future<void> confirmExit() async {
+    if (confirmingExit || saving || !active || live) return;
+    confirmingExit = true;
+    final wasRunning = clock.isRunning;
+    clock.stop();
+    try {
+      final exit = await showCupertinoDialog<bool>(
+        context: context,
+        builder: (ctx) => CupertinoAlertDialog(
+          title: const Text('结束本次并返回？'),
+          content: const Text('结束后会保存本次记录。'),
+          actions: [
+            CupertinoDialogAction(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('留在本页'),
+            ),
+            CupertinoDialogAction(
+              isDestructiveAction: true,
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('保存并返回'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || exit != true) return;
+      finishCurrent();
+      if (await persist() &&
+          mounted &&
+          ModalRoute.isCurrentOf(context) == true) {
+        Navigator.pop(context);
+      }
+    } finally {
+      confirmingExit = false;
+      if (mounted && active && wasRunning && !paused) clock.start();
+    }
+  }
+
   void finishCurrent() {
-    session?.finish();
+    session?.finish(atMs: clock.elapsedMilliseconds);
     if (demo != null) {
       demo!
         ..done = true
@@ -651,11 +691,9 @@ class _TrainingPageState extends State<TrainingPage>
       ],
     );
     return PopScope(
+      canPop: !saving && (!active || live),
       onPopInvokedWithResult: (popped, _) {
-        if (popped && active && !live) {
-          finishCurrent();
-          unawaited(persist());
-        }
+        if (!popped) unawaited(confirmExit());
       },
       child: CupertinoPageScaffold(
         backgroundColor: mist,
@@ -913,7 +951,7 @@ class _TrainingPageState extends State<TrainingPage>
                             if (s.lowForce ||
                                 (both && s.phase == TrainingPhase.pull))
                               link(s.lowForce ? '持续低于阈值 · 结束本组' : '提前结束本组', () {
-                                s.endSet();
+                                s.endSet(atMs: clock.elapsedMilliseconds);
                                 if (both) {
                                   trace.clear();
                                   force = 0;
@@ -937,7 +975,7 @@ class _TrainingPageState extends State<TrainingPage>
                                   child: DecoratedBox(
                                     decoration: surface,
                                     child: link('结束并保存', () {
-                                      s.finish();
+                                      finishCurrent();
                                       unawaited(persist());
                                     }),
                                   ),

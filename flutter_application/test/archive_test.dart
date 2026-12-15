@@ -72,6 +72,45 @@ void main() {
       });
     },
   );
+  test(
+    'backup keeps summaries and healthy curves when other files fail',
+    () async {
+      final bytes = (Samples()..add(0, 120)).bytes();
+      for (final id in [1, 2, 3, 4]) {
+        await TrainingLog.save({...record, '_bytes': bytes}, id);
+      }
+      final skipped = <int>[];
+      final backup = await TrainingLog.use((s) {
+        s.curve(1).deleteSync();
+        s.curve(2).writeAsBytesSync([0, 1]);
+        s.curve(3).writeAsBytesSync(Samples().bytes());
+        final content = s.backup(onCurveSkipped: skipped.add);
+        expect(s.rows().every((r) => r['samples'] == 1), isTrue);
+        return content;
+      });
+      expect(skipped, unorderedEquals([1, 2, 3]));
+      TrainingLog.documents = () async => Directory('${root.path}/restored');
+      await TrainingLog.use((s) {
+        expect(s.restore(backup), 4);
+        expect(s.rows().map((r) => r['samples']), [1, 0, 0, 0]);
+        expect(s.curve(4).readAsBytesSync(), bytes);
+      });
+    },
+  );
+
+  test('non-positive profile weights roll back imported sessions', () async {
+    await TrainingLog.use((s) {
+      for (final weight in [0, -2]) {
+        final data = jsonDecode(s.backup());
+        data['profile'] = {'name': 'A', 'kg': weight};
+        data['records'] = [
+          {...record, 'id': 1, 'samples': 0},
+        ];
+        expect(() => s.restore(jsonEncode(data)), throwsFormatException);
+        expect(s.rows(), isEmpty);
+      }
+    });
+  });
   test('invalid import rolls back sessions', () async {
     await TrainingLog.use((s) {
       final invalid = jsonEncode({

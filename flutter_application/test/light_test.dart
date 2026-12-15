@@ -5,6 +5,23 @@ import 'package:flutter_application/training_app.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 
 void main() {
+  test('final light pull freezes grip and exposes separate switch timing', () {
+    for (final dual in [false, true]) {
+      final plan = LightPlan('右手', dual, {});
+      expect(plan.snapshot['switchMs'], dual ? 5000 : null);
+      expect(plan.snapshot['restMs'], 20000);
+      final last = (plan.total - 1) * plan.cycle + 99;
+      for (var i = 0; i <= last; i++) {
+        plan.tick(i, 0);
+      }
+      expect(plan.done, true);
+      expect(plan.tick(last + 1, 0), 0);
+      expect(plan.tick(last + plan.cycle, 0), 0);
+      expect(plan.grip, LightPlan.stages.last.$1);
+      expect(plan.records, hasLength(plan.total));
+    }
+  });
+
   testWidgets('light references stay with each hand across mode changes', (
     tester,
   ) async {

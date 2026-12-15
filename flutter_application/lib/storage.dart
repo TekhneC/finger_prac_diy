@@ -294,7 +294,7 @@ class Store {
   }
 
   void remember(String hand, String grip, int edge, double force) {
-    db.execute('INSERT INTO baselines VALUES(?,?,?,?,?)', [
+    db.execute('INSERT OR REPLACE INTO baselines VALUES(?,?,?,?,?)', [
       hand,
       grip,
       edge,
@@ -319,15 +319,25 @@ class Store {
 }
 
 extension Backup on Store {
-  String backup() {
+  String backup({void Function(int id)? onCurveSkipped}) {
     final records = rows();
     for (final r in records) {
       if (r['samples'] > 0) {
-        final bytes = curve(r['id']).readAsBytesSync();
-        if (Samples.decode(bytes).length != r['samples']) {
-          throw const FormatException();
+        final int id = r['id'];
+        try {
+          final bytes = curve(id).readAsBytesSync();
+          if (Samples.decode(bytes).length != r['samples']) {
+            throw const FormatException();
+          }
+          r['curve'] = base64Encode(bytes);
+          continue;
+        } on FileSystemException {
+          // Keep the summary even if the file is missing or unreadable.
+        } on FormatException {
+          // Corrupt bytes must not invalidate the other records.
         }
-        r['curve'] = base64Encode(bytes);
+        r['samples'] = 0;
+        onCurveSkipped?.call(id);
       }
     }
     return jsonEncode({
@@ -392,12 +402,13 @@ extension Backup on Store {
         ]);
       }
       final Json info = data['profile'];
-      if (profile.isEmpty && info.isNotEmpty) {
+      if (info.isNotEmpty) {
+        final kg = info['kg'];
         if (info['name'] is! String ||
-            (info['kg'] != null && info['kg'] is! num)) {
+            (kg != null && (kg is! num || !kg.isFinite || kg <= 0))) {
           throw const FormatException();
         }
-        setProfile(info['name'], info['kg']?.toDouble());
+        if (profile.isEmpty) setProfile(info['name'], kg?.toDouble());
       }
       db.execute('COMMIT');
       return count;

@@ -503,7 +503,11 @@ class _LiveMetrics extends StatelessWidget {
             child: AspectRatio(
               aspectRatio: 1,
               child: CustomPaint(
-                painter: _Countdown(s.remainingMs / s.duration),
+                painter: _Countdown(
+                  s.duration > 0
+                      ? (s.remainingMs / s.duration).clamp(0.0, 1.0)
+                      : 0.0,
+                ),
                 child: Center(
                   child: Padding(
                     padding: const EdgeInsets.all(12),

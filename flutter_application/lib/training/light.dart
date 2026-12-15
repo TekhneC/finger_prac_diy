@@ -39,7 +39,13 @@ class LightPlan {
       : '四指半扣参考约 ${reference!.toStringAsFixed(1)} N · 以轻松为准';
   String phase = '准备';
   double sum = 0;
+  bool done = false;
   double tick(int i, double wave) {
+    if (done) return 0;
+    if (i >= (total - 1) * cycle + 100) {
+      done = true;
+      return 0;
+    }
     final pos = i % cycle;
     resting = pos >= 100;
     index = i ~/ cycle + (resting ? 1 : 0);
@@ -58,6 +64,7 @@ class LightPlan {
         'referenceN': reference,
       });
       sum = 0;
+      done = index == total - 1;
     }
     return f;
   }
@@ -68,6 +75,7 @@ class LightPlan {
     'dual': dual,
     'pullMs': 10000,
     'restMs': 20000,
+    if (dual) 'switchMs': 5000,
     'ratio': .4,
     'fourFingerMaxN': maxima,
     'version': 2,
