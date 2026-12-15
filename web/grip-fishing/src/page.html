@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#122f35">
+<title>Grip Fishing · CrimpQuest</title>
+<link rel="icon" href="data:,">
+<style>/*styles*/</style>
+</head>
+<body>
+<svg style="position:absolute;width:0;height:0" aria-hidden="true"><defs>
+<symbol id="night" viewBox="0 0 24 24"><path d="M20 15.4A9 9 0 0 1 8.6 4a9 9 0 1 0 11.4 11.4Z"/><path d="M17 3v6m-3-3h6"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="fast" viewBox="0 0 24 24"><path d="m3 5 9 7-9 7Zm10 0 9 7-9 7Z"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><path d="M2 17h20M5 21h14M6 17a6 6 0 0 1 12 0M12 3v4m-9 1 3 3m15-3-3 3M12 3l-2 2m2-2 2 2"/></symbol>
+<symbol id="wind" viewBox="0 0 24 24"><path d="M2 8h9a3 3 0 1 0-3-3M2 12h17a3 3 0 1 0-3-3M4 16h9a3 3 0 1 1-3 3"/></symbol>
+<symbol id="cloud" viewBox="0 0 24 24"><path d="M6 18a4.5 4.5 0 1 1 .1-9 6.3 6.3 0 0 1 12 1.1 4 4 0 0 1-.1 7.9Z"/></symbol>
+<symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+<symbol id="silent" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></symbol>
+<symbol id="shrink" viewBox="0 0 24 24"><path d="M9 4v5H4m11-5v5h5m0 6h-5v5m-6 0v-5H4"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.4 9a2.65 2.65 0 1 1 4.3 2.1Q12 12 12 13.6M12 17h.01" stroke-width="2"/></symbol>
+<symbol id="hook" viewBox="0 0 24 24"><circle cx="16" cy="4" r="2"/><path d="M16 6v9a6.5 6.5 0 0 1-13 0v-4l4 4M14 9h4"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></symbol>
+<symbol id="mouse" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v3"/></symbol>
+<symbol id="ble" viewBox="0 0 24 24"><path d="M5 6l13 12-6 4V2l6 4L5 18"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M5 2h9l5 5v15H5zM14 2v6h5M8 14h8m-8 4h5"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+<symbol id="cross" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></symbol>
+</defs></svg>
+<canvas id="world" aria-label="晨曦湖钓鱼场景"></canvas><div id="shade"></div>
+<header>
+<div class="brand"><svg viewBox="0 0 46 35"><path d="M2 23 14 7l5 6L26 3l18 22-15-6-6 3-9-4-5 2M7 27l8-2 8 3 6-2 9 3M14 31l8 2 6-1" stroke-width="2.6"/></svg>CrimpQuest</div>
+<nav>
+<button id="pauseBtn" title="暂停" hidden><svg><use href="#pause"/></svg></button>
+<button id="weather" title="湖畔时间" aria-label="湖畔时间" aria-expanded="false" aria-controls="weatherMenu"><svg><use href="#cloud"/></svg></button>
+<button id="volume" title="静音"><svg><use href="#sound"/></svg></button>
+<button id="help" title="玩法说明"><svg><use href="#info"/></svg></button>
+<button id="full" title="全屏"><svg><use href="#expand"/></svg></button>
+</nav>
+</header>
+<aside id="weatherMenu" aria-label="湖畔时间" hidden>
+<section id="timeSettings">
+<div class="clockRow"><span>湖畔时间</span><button id="localTime" aria-pressed="true"><svg><use href="#clock"/></svg>跟随当地</button></div>
+<div class="clockFace"><time id="lakeTime"></time><span id="clockMode"></span></div>
+<input type="range" id="timeOfDay" min="0" max="1439" step="1" value="720" aria-label="选择湖畔时间">
+<div class="ticks" aria-hidden="true"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+<div class="choices">
+<button data-hour="6.5">清晨</button><button data-hour="12">正午</button><button data-hour="16.65">黄昏</button><button data-hour="22">夜晚</button>
+</div>
+<button id="cycleTime" aria-pressed="false"><svg><use href="#fast"/></svg><span>昼夜快进</span><small>60 秒 / 天</small></button>
+</section>
+<section id="devTools" hidden>
+<div class="clockRow">环境调试</div>
+<div class="choices"><button data-climate="clear">晴朗</button><button data-climate="breeze">微风</button><button data-climate="overcast">阴天</button></div>
+<label for="windPower">风力<output id="windValue">100%</output></label>
+<input type="range" id="windPower" min="0" max="160" step="5" value="100">
+<label for="cloudCover">云量<output id="cloudValue">40%</output></label>
+<input type="range" id="cloudCover" min="0" max="100" step="1" value="40">
+<div class="choices skyModes">
+<button data-sky="original" aria-pressed="false">原版 <kbd>1</kbd></button>
+<button data-sky="layers" aria-pressed="true">分层 <kbd>2</kbd></button>
+<button data-sky="volume" aria-pressed="false">体积 <kbd>3</kbd></button>
+</div>
+<label>动态松林<input id="pineToggle" type="checkbox" checked></label>
+<div id="swaySettings"><label for="sway">树梢摆幅倍率<output id="swayValue">100%</output></label>
+<input id="sway" type="range" min="0" max="150" step="5" value="100"></div>
+</section>
+</aside>
+<main id="welcome">
+<div class="location"><span><svg><use href="#pin"/></svg>晨曦湖</span><i></i><span id="periodIcon"><svg><use href="#sun"/></svg><span id="dayPeriod"></span></span><span><svg><use href="#wind"/></svg><span id="windLabel"></span></span></div>
+<h1>Grip <em>Fishing</em></h1>
+<div class="actions">
+<button class="primary" id="cast"><svg><use href="#hook"/></svg><span>开始抛竿</span></button>
+<button id="sources"><svg><use href="#mouse"/></svg><span>模拟拉力</span><svg class="chev"><use href="#down"/></svg></button>
+</div>
+<p id="hint"></p>
+</main>
+<section id="play" hidden>
+<div id="status"><small id="phase"></small><h2 id="message"></h2><span id="prompt"></span></div>
+<div id="meter" hidden>
+<div class="readout"><span id="modeLabel"></span><b id="amount"></b></div>
+<div id="slider"><div id="track"><div id="zone"></div><div id="needle"></div></div></div>
+<div class="readout" id="distance"><span>收线进度</span><span id="progress"></span></div>
+<div id="rail"><div></div></div>
+</div>
+</section>
+<section id="result" hidden><small id="resultTag"></small><h2 id="resultTitle"></h2><p id="summary"></p>
+<div class="actions"><button class="primary" id="again">再抛一竿</button><button id="home">返回湖畔</button><button id="save" hidden>导出 CSV</button></div></section>
+<dialog id="dialog">
+<button id="dismiss" title="关闭"><svg><use href="#cross"/></svg></button>
+<div id="choose" hidden>
+<h3>拉力来源</h3>
+<button class="option" data-mode="sim"><svg><use href="#mouse"/></svg><span>模拟拉力<small>用空格键、鼠标或触屏控力</small></span></button>
+<button class="option" data-mode="ble"><svg><use href="#ble"/></svg><span>蓝牙测力计<small>连接 CrimpQuest MVP</small></span></button>
+<button class="option" data-mode="demo"><svg><use href="#file"/></svg><span>示例回放<small>内置 30 秒记录，含一次数据缺口</small></span></button>
+<button class="option" data-mode="csv"><svg><use href="#file"/></svg><span>导入 CSV<small>本地回放 · t_us,force_kg</small></span></button>
+<input type="file" id="upload" accept=".csv,text/csv" hidden>
+</div>
+<div id="guide" hidden><h3>如何遛鱼</h3>
+<p>抛竿后等待虹鳟咬钩。听到提示再加力，指针进入绿色区间就会自动收线。</p>
+<p><strong>模拟拉力</strong>　按住空格或画面加力，松开减力。也可以直接拖动下方张力条。按 H 切换观景模式，Esc 暂停。</p>
+<p><strong>试玩规则</strong>　累计稳定控力 10 秒即可起鱼。力度过高或过低都会停止收线，45 秒内未收完则鱼逃脱。听到卸力提示立即放松，随时可以暂停退出。</p>
+<p><strong>设备与回放</strong>　蓝牙模式使用自定演示量程。回放仅展示原始数据，不计分。试玩没有训练处方或能力评估。</p>
+<button id="understood" class="primary">知道了</button></div>
+<div id="device" hidden><h3>连接测力计</h3>
+<p>请先断开 Tindeq 等其他 App。在桌面 Chrome 或 Edge 中选择 CrimpQuest MVP，空载去皮后再试玩。</p>
+<div class="actions"><button id="connect">选择设备</button><button id="tare" disabled>去皮</button><b id="live">— kg</b></div>
+<p id="connection"></p>
+<label>演示量程上限（kg）<input id="scale" type="number" min="0" step="any" placeholder="自行设定"></label>
+<p id="range">绿色区间为量程的 38% 至 68%。仅供交互演示，请按自身情况设定。</p>
+<button id="useDevice" class="primary" disabled>使用测力计</button></div>
+<div id="paused" hidden><h3 id="pauseTitle"></h3><p id="reason"></p>
+<div class="actions"><button id="resume" class="primary">继续</button><button id="quit">结束本轮</button><button id="log" hidden>导出 CSV</button></div></div>
+<p id="error" role="alert"></p>
+</dialog>
+<div id="fatal" hidden></div>
+<!--license-->
+<script>/*app*/</script>
+</body></html>
