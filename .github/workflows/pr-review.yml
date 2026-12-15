@@ -24,7 +24,7 @@ jobs:
   ai-review:
     uses: TekhneC/ai-pr-reviewer/.github/workflows/pr-review.yml@main
     with:
-      model: gemini-4-neon # Paid Tier; 免费档可改为 gemini-4-hydrogen
+      model: gemini-4-hydrogen # Free Tier; 开启 Paid Tier 后可改用 gemini-4-neon
       thinking_level: high
       custom_rules: |
         - 检查文档与治理决策（governance/、README.md、PROJECT_STATE.md）的相对链接是否失效。
