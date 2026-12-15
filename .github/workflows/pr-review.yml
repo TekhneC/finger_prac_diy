@@ -12,6 +12,8 @@ jobs:
   test:
     name: Grip Fishing Core Tests
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,6 +24,9 @@ jobs:
         run: node --test tests/core.test.mjs
 
   ai-review:
+    permissions:
+      contents: read
+      pull-requests: write
     uses: TekhneC/ai-pr-reviewer/.github/workflows/pr-review.yml@main
     with:
       model: gemini-4-hydrogen # Free Tier; 开启 Paid Tier 后可改用 gemini-4-neon
