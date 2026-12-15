@@ -22,7 +22,7 @@ CrimpQuest 是一个面向攀岩者的 DIY 蓝牙测力与训练项目。拉动�
 | --- | --- | --- |
 | 面包板原型 | ESP32、CS1237 与 S 型传感器已完成采集和蓝牙联调 | 校准并记录零漂，分别验证 Tindeq 和 Frez 的连续训练表现 |
 | [便携硬件](governance/decisions/D0002.md) | 已有[三维拆解草案](hardware/Phase2/view.html)，拟采用 XIAO nRF52840 Sense、无排针 CS1237、小型 S 型传感器和可充电锂电池 | 复核受力对称性、螺母与主锁空间，移植固件，验证 PCB 与 3D 打印外壳的装配 |
-| [iOS 与网页游戏](governance/decisions/D0003.md) | [Grip Fishing v0.6](web/grip-fishing/README.md) 已支持模拟控力、离线回放和 MVP 蓝牙适配，当前使用演示规则 | 验证 MVP 真机接入，收到微观任务后用同一段拉力数据核对两端结果 |
+| [iOS 与网页游戏](governance/decisions/D0003.md) | [Flutter 原型](flutter_application/lib/main.dart)支持[四种模拟训练](docs/APP_TRAINING_FEATURES.md)和本地记录。[Grip Fishing v0.6](web/grip-fishing/README.md) 已支持模拟控力、离线回放和 MVP 蓝牙适配，当前使用演示规则 | 验证 MVP 真机接入，用 [F80 回放样例](docs/TRAINING_TASK_AND_IOS.md#f80)核对两端结果 |
 
 ## 复现原型
 

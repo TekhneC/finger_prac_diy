@@ -1,0 +1,1265 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/gestures.dart' show DragStartBehavior;
+
+import 'storage.dart';
+export 'storage.dart' show TrainingLog;
+
+import 'package:cupertino_ui/cupertino_ui.dart';
+
+import 'training/interval_task.dart';
+
+import 'training/demo.dart';
+import 'training/light.dart';
+part 'catalog.dart';
+part 'visuals.dart';
+part 'data_page.dart';
+
+const ink = Color(0xff102f2c);
+const mist = Color(0xfff2f5f3);
+const mint = Color(0xffc2f68d);
+
+Future<String> reviewPB(NavigatorState navigator, int id) async {
+  final peaks = await TrainingLog.use((s) => s.candidates(id));
+  final saved = <String>[];
+  for (final p in peaks) {
+    final ctx = navigator.overlay?.context;
+    if (ctx == null || !ctx.mounted) break;
+    final accept = await showCupertinoDialog<bool>(
+      context: ctx,
+      builder: (dialog) => CupertinoAlertDialog(
+        title: Text(
+          p.previous == null ? '${p.hand} · 建立首个 PB？' : '${p.hand} · 突破 PB',
+        ),
+        content: Text(
+          '${p.grip} · ${p.edge} mm\n${p.previous == null ? "" : "原 PB ${p.previous} N · "}本次峰值 ${p.force} N\n记录后将同步到相同握法和边深的模拟训练。',
+        ),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('仅保存训练'),
+          ),
+          CupertinoDialogAction(
+            isDefaultAction: true,
+            onPressed: () => Navigator.pop(dialog, true),
+            child: const Text('记录 PB'),
+          ),
+        ],
+      ),
+    );
+    if (accept == null) break;
+    await TrainingLog.use((s) => s.decide(id, p.hand, accept));
+    if (accept) saved.add('${p.hand} ${p.force} N');
+  }
+  return saved.isEmpty ? '' : '模拟 PB 已同步 · ${saved.join(" / ")}';
+}
+
+class TrainingApp extends StatelessWidget {
+  const TrainingApp({super.key});
+  @override
+  Widget build(BuildContext context) => const CupertinoApp(
+    title: 'CrimpQuest',
+    debugShowCheckedModeBanner: false,
+    theme: CupertinoThemeData(
+      brightness: Brightness.light,
+      primaryColor: teal,
+      scaffoldBackgroundColor: mist,
+      barBackgroundColor: mist,
+      textTheme: CupertinoTextThemeData(
+        textStyle: TextStyle(color: ink, fontSize: 16, height: 1.35),
+        navTitleTextStyle: TextStyle(
+          color: ink,
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    ),
+    home: TrainingPage(),
+  );
+}
+
+class TrainingPage extends StatefulWidget {
+  const TrainingPage({super.key, this.project, this.conditions});
+  final Project? project;
+  final Conditions? conditions;
+  @override
+  State<TrainingPage> createState() => _TrainingPageState();
+}
+
+class _TrainingPageState extends State<TrainingPage>
+    with WidgetsBindingObserver {
+  late final conditions = widget.conditions ?? Conditions();
+  int get edge => conditions.edge;
+  String get grip => conditions.grip;
+  String hand = '右手';
+  double get intensity => widget.project == Project.f60 ? .6 : .8;
+  Demo? demo;
+  bool get live => widget.project == Project.live;
+  void refresh() => setState(() {});
+  void changeHand(String v) => setState(() => hand = v);
+  bool get invalidLight => [hand, if (lightDual) other].any(
+    (side) => forHand(side).text.trim().isNotEmpty && lightValue(side) == null,
+  );
+  bool lightDual = true;
+  void changeLightDual(bool value) => setState(() => lightDual = value);
+  double? lightValue(String side) {
+    final n = maximum(forHand(side));
+    return n.isFinite && n > 0 ? n : null;
+  }
+
+  void runDemo() => setState(startDemo);
+  void togglePause() => setState(() {
+    paused = !paused;
+    if (paused) {
+      clock.stop();
+    } else {
+      clock.start();
+    }
+  });
+  void startDemo() {
+    ticker?.cancel();
+    FocusManager.instance.primaryFocus?.unfocus();
+    demo = Demo(
+      widget.project!.name,
+      double.tryParse(baseline.text) ?? 0,
+      hand,
+      plan: widget.project == Project.light
+          ? LightPlan(hand, lightDual, {
+              for (final side in [hand, if (lightDual) other])
+                if (lightValue(side) case final double n) side: n,
+            })
+          : null,
+    );
+    samples = Samples();
+    id = DateTime.now().microsecondsSinceEpoch;
+    paused = false;
+    saveMessage = null;
+    clock
+      ..reset()
+      ..start();
+    ticker = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      if (!clock.isRunning) return;
+      setState(
+        () => demo!.advance(clock.elapsedMilliseconds, onSample: samples.add),
+      );
+      if (demo!.done) unawaited(persist());
+    });
+  }
+
+  final rightMax = TextEditingController(text: '300'),
+      leftMax = TextEditingController(text: '300');
+  double maximum(TextEditingController c) => double.tryParse(c.text) ?? 0;
+  void editMax() => setState(() {
+    revision++;
+  });
+  Samples samples = Samples();
+  late int reps = intensity == .8 ? 12 : 24;
+  late int sets = intensity == .8 ? 3 : 2;
+  String? settingsMessage;
+  bool loadingBest = false;
+  Map<String, double> best = {};
+  String get pbLabel =>
+      '模拟 PB · ${widget.project == Project.light ? "四指半扣" : grip} · $edge mm\n${best.entries.map((e) => "${e.key} ${e.value} N").join(" / ")}';
+  int revision = 0;
+  bool alternate = true;
+  bool get f80 => widget.project == Project.f80;
+  bool get both => alternate && (f80 || widget.project == Project.f60);
+  TextEditingController forHand(String side) =>
+      side == '右手' ? rightMax : leftMax;
+  String get other => hand == '右手' ? '左手' : '右手';
+  double get firstMax => maximum(forHand(hand));
+  bool get validMax =>
+      firstMax.isFinite &&
+      firstMax > 0 &&
+      (!both ||
+          (maximum(forHand(other)).isFinite && maximum(forHand(other)) > 0));
+  Future<void> loadSettings() async {
+    final current = ++revision;
+    try {
+      if (widget.project == null) {
+        final prefs = await SharedPreferences.getInstance();
+        if (mounted &&
+            revision == current &&
+            ModalRoute.isCurrentOf(context) == true) {
+          setState(() {
+            conditions.edge = prefs.getInt('edge') ?? 20;
+            conditions.grip = prefs.getString('grip') ?? '四指半扣';
+          });
+        }
+      } else if (const [
+        Project.mvc,
+        Project.short,
+        Project.f80,
+        Project.f60,
+        Project.light,
+      ].contains(widget.project)) {
+        loadingBest = true;
+        await TrainingLog.pending;
+        if (!mounted || current != revision) return;
+        final project = widget.project!;
+        final key = project == Project.light ? '四指半扣' : grip;
+        final (pb, manual, plan) = await TrainingLog.use(
+          (s) => (
+            s.bests(key, edge),
+            {
+              for (final side in ['右手', '左手'])
+                side: s.baseline(side, key, edge),
+            },
+            s.plan(project.name),
+          ),
+        );
+        if (mounted && current == revision && session == null && demo == null) {
+          setState(() {
+            best = pb;
+            for (final side in ['右手', '左手']) {
+              final value = pb[side] ?? manual[side];
+              if (value != null) forHand(side).text = value.toString();
+            }
+            if (project == Project.f80 || project == Project.f60) {
+              if (pb.isEmpty && manual.values.any((v) => v != null)) {
+                settingsMessage = '已载入手动基准';
+              }
+              if (plan?['firstHand'] == '左手' || plan?['firstHand'] == '右手') {
+                hand = plan!['firstHand'];
+                alternate = plan['alternate'] != false;
+              }
+              reps = plan?['reps'] ?? reps;
+              sets = plan?['sets'] ?? sets;
+            }
+          });
+        }
+      }
+    } catch (_) {
+      if (mounted && widget.project != null) {
+        setState(() => settingsMessage = '未能读取个人设置');
+      }
+    } finally {
+      if (mounted && loadingBest && current == revision) {
+        setState(() => loadingBest = false);
+      }
+    }
+  }
+
+  Future<void> rememberConditions() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt('edge', edge);
+      await prefs.setString('grip', grip);
+    } catch (_) {
+      debugPrint('Unable to persist grip settings');
+    }
+  }
+
+  Future<void> rememberPlan(double maxN) async {
+    final second = both ? maximum(forHand(other)) : null;
+    final secondSide = other;
+    final snapshot = (hand, grip, edge, widget.project!.name, reps, sets);
+    try {
+      await TrainingLog.use((s) {
+        s.remember(snapshot.$1, snapshot.$2, snapshot.$3, maxN);
+        if (second != null) {
+          s.remember(secondSide, snapshot.$2, snapshot.$3, second);
+        }
+        s.setPlan(snapshot.$4, {
+          'reps': snapshot.$5,
+          'sets': snapshot.$6,
+          'firstHand': snapshot.$1,
+          'alternate': second != null,
+        });
+      });
+      if (mounted) setState(() => settingsMessage = '已保存手动基准和当前预设');
+    } catch (_) {
+      if (mounted) setState(() => settingsMessage = '设置保存失败');
+    }
+  }
+
+  final baseline = TextEditingController(text: '300');
+  final clock = Stopwatch();
+  Timer? ticker;
+  IntervalSession? session;
+  bool paused = false, saving = false;
+  String? saveMessage;
+  int id = 0;
+  double force = 0;
+  final trace = <double>[];
+  bool get active =>
+      (demo != null && !demo!.done) ||
+      session != null && session!.phase != TrainingPhase.finished;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    if (widget.project == Project.light) {
+      rightMax.clear();
+      leftMax.clear();
+    }
+    unawaited(loadSettings());
+    if (live) startDemo();
+    if (widget.project == Project.short) hand = '右手 / 左手';
+    if (widget.project == Project.hold) baseline.text = '180';
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (live && state == AppLifecycleState.resumed && paused) togglePause();
+    if (state != AppLifecycleState.resumed && active && !paused) {
+      clock.stop();
+      setState(() => paused = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    ticker?.cancel();
+    rightMax.dispose();
+    leftMax.dispose();
+    baseline.dispose();
+    super.dispose();
+  }
+
+  Future<T?> choose<T>(String title, List<T> choices) =>
+      showCupertinoModalPopup<T>(
+        context: context,
+        builder: (sheet) => CupertinoActionSheet(
+          title: Text(title),
+          actions: [
+            for (final item in choices)
+              CupertinoActionSheetAction(
+                onPressed: () => Navigator.pop(sheet, item),
+                child: Text('$item'),
+              ),
+          ],
+          cancelButton: CupertinoActionSheetAction(
+            onPressed: () => Navigator.pop(sheet),
+            child: const Text('取消'),
+          ),
+        ),
+      );
+
+  Future<void> selectCondition(bool depth) async {
+    final wasRunning = active && !paused;
+    if (wasRunning) clock.stop();
+    try {
+      final value = depth
+          ? await choose<int>('边缘深度（mm）', [10, 15, 20, 25, 30])
+          : await choose<String>('握法', ['四指半扣', '四指开放握', '三指开放握']);
+      if (!mounted || value == null || value == (depth ? edge : grip)) return;
+      if (active && !live) {
+        final confirmed = await showCupertinoDialog<bool>(
+          context: context,
+          builder: (ctx) => CupertinoAlertDialog(
+            title: const Text('结束本次并更换？'),
+            content: const Text('保留已完成的演示记录，新条件将另开一次训练。'),
+            actions: [
+              CupertinoDialogAction(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('继续本次'),
+              ),
+              CupertinoDialogAction(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('结束并更换'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true || !mounted) return;
+        finishCurrent();
+        if (!await persist()) return;
+      }
+      if (!mounted) return;
+      setState(() {
+        if (depth) {
+          conditions.edge = value as int;
+        } else {
+          conditions.grip = value as String;
+        }
+        best = {};
+        session = null;
+        demo = null;
+        rightMax.clear();
+        leftMax.clear();
+        if (live) startDemo();
+        if (widget.project != Project.hold) baseline.clear();
+        settingsMessage = null;
+      });
+      unawaited(rememberConditions());
+      if (widget.project != null) {
+        unawaited(loadSettings());
+      } else {
+        revision++;
+      }
+    } finally {
+      if (mounted && wasRunning && active && !paused) clock.start();
+    }
+  }
+
+  bool confirmingExit = false;
+
+  Future<void> confirmExit() async {
+    if (confirmingExit || saving || !active || live) return;
+    confirmingExit = true;
+    final wasRunning = clock.isRunning;
+    clock.stop();
+    try {
+      final exit = await showCupertinoDialog<bool>(
+        context: context,
+        builder: (ctx) => CupertinoAlertDialog(
+          title: const Text('结束本次并返回？'),
+          content: const Text('结束后会保存本次记录。'),
+          actions: [
+            CupertinoDialogAction(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('留在本页'),
+            ),
+            CupertinoDialogAction(
+              isDestructiveAction: true,
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('保存并返回'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || exit != true) return;
+      finishCurrent();
+      if (await persist() &&
+          mounted &&
+          ModalRoute.isCurrentOf(context) == true) {
+        Navigator.pop(context);
+      }
+    } finally {
+      confirmingExit = false;
+      if (mounted && active && wasRunning && !paused) clock.start();
+    }
+  }
+
+  void finishCurrent() {
+    session?.finish(atMs: clock.elapsedMilliseconds);
+    if (demo != null) {
+      demo!
+        ..done = true
+        ..result = live
+            ? '实时测力 · ${(demo!.n / 10).toStringAsFixed(1)} 秒 · 末次 ${demo!.force.round()} N'
+            : '提前结束 · 已完成 ${demo!.pulls.length} 次';
+    }
+  }
+
+  void begin() {
+    if (!validMax) return;
+    final maxN = firstMax;
+    session = IntervalSession(
+      IntervalTask(
+        hand: hand,
+        grip: grip,
+        edgeMm: edge,
+        maximumN: maxN,
+        otherMaximumN: both ? maximum(forHand(other)) : null,
+        intensity: intensity,
+        repetitions: reps,
+        sets: sets,
+        setRestMs: intensity == .8 ? 480000 : 360000,
+      ),
+    );
+    FocusManager.instance.primaryFocus?.unfocus();
+    samples = Samples();
+    id = DateTime.now().microsecondsSinceEpoch;
+    force = 0;
+    trace.clear();
+    paused = false;
+    saveMessage = null;
+    clock
+      ..reset()
+      ..start();
+    ticker?.cancel();
+    ticker = Timer.periodic(const Duration(milliseconds: 100), (_) => tick());
+    setState(() {});
+  }
+
+  void tick() {
+    final s = session;
+    if (s == null || !active || !clock.isRunning) return;
+    final t = clock.elapsedMilliseconds;
+    final previous = s.hand;
+    s.advance(t);
+    if (s.hand != previous) trace.clear();
+    if (!active) {
+      unawaited(persist());
+      return;
+    }
+    final ramp = ((t - s.phaseStart) / 900).clamp(0.0, 1.0);
+    force = s.phase == TrainingPhase.pull
+        ? s.targetN * ramp * (1 + .035 * math.sin(t / 460) - .018 * (s.rep - 1))
+        : 0;
+    samples.add(t * 1000, force);
+    s.sample(t, force);
+    trace.add(force);
+    if (trace.length > 160) trace.removeAt(0);
+    setState(() {});
+  }
+
+  Future<bool> persist() async {
+    ticker?.cancel();
+    clock.stop();
+    final s = session;
+    setState(() => saving = true);
+    try {
+      final navigator = Navigator.of(context);
+      final project = widget.project!;
+      final mvc = project == Project.mvc && demo!.n == 60;
+      final sessionId = id;
+      await TrainingLog.save({
+        if (project == Project.mvc) 'mvcComplete': mvc,
+        if (mvc) 'peakN': demo!.trace.reduce(math.max),
+        'startedAt': DateTime.fromMicrosecondsSinceEpoch(id).toIso8601String(),
+        'source': 'simulated',
+        'task':
+            s?.task.toJson() ??
+            {
+              'protocol': widget.project!.name,
+              if (demo?.short != null) ...demo!.short!.parameters,
+              'hand': hand,
+              'edgeMm': edge,
+              'grip': grip,
+              if (demo?.light != null) ...demo!.light!.snapshot,
+              if (widget.project == Project.hold) 'targetN': demo!.target,
+            },
+        'project': widget.project!.label,
+        if (demo?.short case final p?)
+          'attempts': [
+            ...p.attempts,
+            if (p.pulling && p.elapsed > 0) {...p.current, 'interrupted': true},
+          ],
+        if (s != null && s.skippedRests.isNotEmpty)
+          'skippedSharedRestAtMs': s.skippedRests,
+        'pulls': s?.pulls ?? demo!.light?.records ?? demo!.pulls,
+        'reason': s?.endReason ?? demo!.result,
+        'elapsedMs': demo != null ? demo!.n * 100 : s!.now,
+        '_bytes': samples.bytes(),
+        'schema': 1,
+        if (demo != null) 'samplePeriodMs': 100,
+      }, id);
+      var message = '演示记录已保存到本机';
+      try {
+        if (mvc) {
+          final pb = await TrainingLog.use((s) => s.bests(grip, edge));
+          message += ' · $hand 模拟 PB ${pb[hand]} N';
+        } else if ([
+          Project.short,
+          Project.f80,
+          Project.f60,
+        ].contains(project)) {
+          final result = await reviewPB(navigator, sessionId);
+          if (result.isNotEmpty) message += '\n$result';
+        }
+      } catch (_) {
+        message += ' · PB 同步失败';
+      }
+      if (mounted) setState(() => saveMessage = message);
+      return true;
+    } catch (_) {
+      if (mounted) setState(() => saveMessage = '保存失败，可重试');
+      return false;
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  Widget title(String text) => Text(
+    text,
+    style: const TextStyle(
+      color: ink,
+      fontSize: 30,
+      fontWeight: FontWeight.w700,
+    ),
+  );
+  Widget panel(List<Widget> children, {bool dark = false}) => Container(
+    margin: const EdgeInsets.only(bottom: 14),
+    padding: const EdgeInsets.all(20),
+    decoration: dark
+        ? const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xff164d44), Color(0xff082723)],
+            ),
+            borderRadius: BorderRadius.all(Radius.circular(24)),
+          )
+        : surface,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    ),
+  );
+  Widget action(String label, VoidCallback? fn) => CupertinoButton(
+    key: ValueKey('action-$label'),
+    color: teal,
+    borderRadius: BorderRadius.circular(16),
+    padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 12),
+    onPressed: fn,
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (label.startsWith('开始')) ...[
+          const Icon(CupertinoIcons.play_fill, size: 17, color: mint),
+          const SizedBox(width: 8),
+        ],
+        Flexible(
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: paper,
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+  Widget link(String label, VoidCallback? fn) => CupertinoButton(
+    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+    onPressed: fn,
+    child: Text(
+      label,
+      style: TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        color: label.startsWith('结束') ? const Color(0xffab4429) : teal,
+      ),
+    ),
+  );
+  Widget option(String name, String value, VoidCallback fn) {
+    final home = widget.project == null;
+    return Expanded(
+      child: CupertinoButton(
+        color: home ? const Color(0x24ffffff) : paper,
+        borderRadius: BorderRadius.circular(14),
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+        onPressed: saving ? null : fn,
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: home ? const Color(0xffc2dcd2) : muted,
+                    ),
+                  ),
+                  Text(
+                    value,
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: home ? paper : ink,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              CupertinoIcons.chevron_down,
+              size: 14,
+              color: home ? mint : teal,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = session;
+    final maxN = firstMax;
+    final taskName = intensity == .8 ? '力量耐力间歇' : '持续耐力间歇';
+    final project = widget.project;
+    final controls = Row(
+      children: [
+        option('边缘深度', '$edge mm', () => selectCondition(true)),
+        if (project != Project.light) ...[
+          const SizedBox(width: 10),
+          option('握法', grip, () => selectCondition(false)),
+        ],
+      ],
+    );
+    return PopScope(
+      canPop: !saving && (!active || live),
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped) unawaited(confirmExit());
+      },
+      child: CupertinoPageScaffold(
+        backgroundColor: mist,
+        navigationBar: project == null
+            ? null
+            : CupertinoNavigationBar(
+                border: null,
+                middle: Text(project.label),
+                trailing: const _Badge('模拟拉力'),
+              ),
+        child: SafeArea(
+          top: project != null,
+          child: Column(
+            children: [
+              if (project == null)
+                _Masthead(controls)
+              else
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  child: controls,
+                ),
+              Expanded(
+                child: loadingBest
+                    ? const Center(child: CupertinoActivityIndicator())
+                    : project == null
+                    ? Catalog((item) async {
+                        await Navigator.of(context).push(
+                          SessionRoute(
+                            TrainingPage(project: item, conditions: conditions),
+                          ),
+                        );
+                        if (mounted) setState(() {});
+                      })
+                    : project != Project.f80 && project != Project.f60
+                    ? demoBody(project)
+                    : ListView(
+                        key: ValueKey(
+                          s == null
+                              ? 'setup'
+                              : active
+                              ? 'run'
+                              : 'result',
+                        ),
+                        padding: const EdgeInsets.all(16),
+                        children: [
+                          if (s == null) ...[
+                            panel([
+                              _Summary(project, '拉 10 秒 · 休 6 秒'),
+                              if (best.isNotEmpty)
+                                Text(pbLabel, style: caption),
+                              ...[
+                                const SizedBox(height: 10),
+                                CupertinoSlidingSegmentedControl<bool>(
+                                  groupValue: alternate,
+                                  children: const {
+                                    true: Text('按组交替'),
+                                    false: Text('单手'),
+                                  },
+                                  onValueChanged: (v) {
+                                    if (v != null) {
+                                      setState(() {
+                                        alternate = v;
+                                        revision++;
+                                      });
+                                    }
+                                  },
+                                ),
+                                if (both)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 8),
+                                    child: Text(
+                                      f80 ? '同手休满 8 分钟 · 换手至少 15 秒' : '同手休满 6 分钟 · 轮内换手 15 秒\n双手休息至少 60 秒，仅补足部分可跳过',
+                                      style: caption,
+                                    ),
+                                  ),
+                              ],
+                              const SizedBox(height: 14),
+                              CupertinoSlidingSegmentedControl<String>(
+                                groupValue: hand,
+                                children: {
+                                  '左手': Text(both ? '左手先练' : '左手'),
+                                  '右手': Text(both ? '右手先练' : '右手'),
+                                },
+                                onValueChanged: (v) {
+                                  if (v != null && v != hand) {
+                                    setState(() {
+                                      hand = v;
+                                      revision++;
+                                      settingsMessage = null;
+                                    });
+                                  }
+                                },
+                              ),
+                              const SizedBox(height: 16),
+                              ...[
+                                const Text(
+                                  '每手最大指力（N）',
+                                  style: TextStyle(fontWeight: FontWeight.w600),
+                                ),
+                                const SizedBox(height: 6),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    for (final side in [hand, if (both) other])
+                                      Expanded(
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(4),
+                                          child: Column(
+                                            children: [
+                                              Text(side, style: caption),
+                                              const SizedBox(height: 5),
+                                              CupertinoTextField(
+                                                textAlign: TextAlign.center,
+                                                style: const TextStyle(
+                                                  color: ink,
+                                                  fontSize: 21,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                                decoration: fieldBox,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 11,
+                                                    ),
+                                                key: ValueKey(side),
+                                                controller: forHand(side),
+                                                placeholder: '输入基准',
+                                                keyboardType:
+                                                    const TextInputType.numberWithOptions(
+                                                      decimal: true,
+                                                    ),
+                                                onChanged: (_) => editMax(),
+                                              ),
+                                              const SizedBox(height: 6),
+                                              if (maximum(forHand(side))
+                                                      .isFinite &&
+                                                  maximum(forHand(side)) >
+                                                      0) ...[
+                                                Text(
+                                                  '目标 ${(maximum(forHand(side)) * intensity).round()} N',
+                                                ),
+                                                if (f80)
+                                                  Text(
+                                                    '结束阈值 ${(maximum(forHand(side)) * .7).round()} N',
+                                                    style: const TextStyle(
+                                                      fontSize: 13,
+                                                    ),
+                                                  ),
+                                              ],
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const Text(
+                                  '无基准时初始 300 N 为模拟值，请分别核对。',
+                                  style: caption,
+                                ),
+                              ],
+                            ]),
+                            DecoratedBox(
+                              decoration: surface,
+                              child: Wrap(
+                                alignment: WrapAlignment.spaceAround,
+                                children: [
+                                  link('$sets 组 ⌄', () async {
+                                    final v = await choose(
+                                      '组数',
+                                      List.generate(6, (i) => i + 1),
+                                    );
+                                    if (mounted && v != null) {
+                                      setState(() {
+                                        sets = v;
+                                        revision++;
+                                      });
+                                    }
+                                  }),
+                                  link('每组 $reps 次 ⌄', () async {
+                                    final v = await choose('每组次数', [
+                                      1,
+                                      3,
+                                      6,
+                                      8,
+                                      10,
+                                      12,
+                                      16,
+                                      20,
+                                      24,
+                                    ]);
+                                    if (mounted && v != null) {
+                                      setState(() {
+                                        reps = v;
+                                        revision++;
+                                      });
+                                    }
+                                  }),
+                                ],
+                              ),
+                            ),
+                            if (settingsMessage != null) Text(settingsMessage!),
+                            link(
+                              '保存手动基准和预设',
+                              validMax ? () => rememberPlan(maxN) : null,
+                            ),
+                          ] else if (active) ...[
+                            title(
+                              paused
+                                  ? '已暂停'
+                                  : switch (s.phase) {
+                                      TrainingPhase.pull => '发力',
+                                      TrainingPhase.sharedRest => '双手休息',
+                                      TrainingPhase.betweenSets =>
+                                        s.switching ? '换至${s.hand}' : '组间休息',
+                                      _ => '放松',
+                                    },
+                            ),
+                            const SizedBox(height: 12),
+                            panel([
+                              Text(
+                                '${s.hand} · 第 ${s.set}/${s.task.sets} 组 · 第 ${s.rep}/${s.task.repetitions} 次',
+                                style: const TextStyle(color: mint),
+                              ),
+                              const SizedBox(height: 12),
+                              _LiveMetrics(s, force),
+                              const SizedBox(height: 12),
+                              SizedBox(
+                                height: MediaQuery.sizeOf(context).height < 700
+                                    ? 72
+                                    : 110,
+                                child: CustomPaint(
+                                  painter: ForceChart(
+                                    List.of(trace),
+                                    s.targetN,
+                                  ),
+                                ),
+                              ),
+                            ], dark: true),
+                            if (s.phase == TrainingPhase.sharedRest)
+                              Text(
+                                s.canSkipSharedRest
+                                    ? '请换至${s.hand} · 可跳过补足的 ${(s.skippableMs / 1000).ceil()} 秒'
+                                    : '请换至${s.hand}，休息结束直接发力',
+                              ),
+                            if (s.canSkipSharedRest)
+                              action(
+                                '跳过双手休息',
+                                paused
+                                    ? null
+                                    : () => setState(() {
+                                        s.advance(clock.elapsedMilliseconds);
+                                        s.skipSharedRest();
+                                      }),
+                              ),
+                            if (s.lowForce ||
+                                (both && s.phase == TrainingPhase.pull))
+                              link(s.lowForce ? '持续低于阈值 · 结束本组' : '提前结束本组', () {
+                                s.endSet(atMs: clock.elapsedMilliseconds);
+                                if (both) {
+                                  trace.clear();
+                                  force = 0;
+                                }
+                                if (!active) {
+                                  unawaited(persist());
+                                } else {
+                                  setState(() {});
+                                }
+                              }),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: action(
+                                    paused ? '继续' : '暂停',
+                                    togglePause,
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: DecoratedBox(
+                                    decoration: surface,
+                                    child: link('结束并保存', () {
+                                      finishCurrent();
+                                      unawaited(persist());
+                                    }),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ] else ...[
+                            title('训练结果'),
+                            const SizedBox(height: 14),
+                            panel([
+                              Text(
+                                '$taskName · ${s.task.label} · ${s.task.edgeMm} mm · ${s.task.grip}',
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                '${s.endReason} · 完成 ${s.pulls.where((p) => p["reason"] == "完成").length} 次',
+                              ),
+                              const SizedBox(height: 8),
+                              Text(saveMessage ?? '正在保存…', style: caption),
+                            ]),
+                            for (final p in s.pulls)
+                              _ResultLine(
+                                '${p["hand"]} · 第 ${p["set"]} 组 · 第 ${p["rep"]} 次    平均 ${(p["meanN"] as double?)?.round() ?? "—"} N',
+                              ),
+                            if (saveMessage == '保存失败，可重试')
+                              action('重新保存', saving ? null : () => persist()),
+                            link(
+                              '返回训练列表',
+                              saving ? null : () => Navigator.pop(context),
+                            ),
+                          ],
+                        ],
+                      ),
+              ),
+              if (project != null &&
+                  project != Project.live &&
+                  !loadingBest &&
+                  s == null &&
+                  demo == null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                  child: action(
+                    project.index < 5 ? '开始模拟评估' : '开始模拟训练',
+                    switch (project) {
+                      Project.f80 || Project.f60 => validMax ? begin : null,
+                      Project.light when invalidLight => null,
+                      Project.hold
+                          when !maximum(baseline).isFinite ||
+                              maximum(baseline) <= 0 =>
+                        null,
+                      _ => runDemo,
+                    },
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class TrainingHistory extends StatefulWidget {
+  const TrainingHistory({super.key});
+  @override
+  State<TrainingHistory> createState() => _TrainingHistoryState();
+}
+
+class _TrainingHistoryState extends State<TrainingHistory> {
+  late Future<List<Map<String, dynamic>>> records = load();
+  Future<List<Map<String, dynamic>>> load() async {
+    await TrainingLog.pending;
+    return TrainingLog.readAll();
+  }
+
+  Future<void> retry() async {
+    for (final e in TrainingLog.failed.entries.toList()) {
+      try {
+        final navigator = Navigator.of(context);
+        await TrainingLog.save(e.value, e.key);
+        if (navigator.mounted) await reviewPB(navigator, e.key);
+      } catch (_) {
+        continue;
+      }
+    }
+    if (mounted) setState(() => records = load());
+  }
+
+  @override
+  Widget build(BuildContext context) => CupertinoPageScaffold(
+    backgroundColor: mist,
+    navigationBar: CupertinoNavigationBar(
+      middle: const Text('训练记录'),
+      trailing: CupertinoButton(
+        padding: EdgeInsets.zero,
+        onPressed: () async {
+          await Navigator.of(context).push(SessionRoute(const DataPage()));
+          if (mounted) setState(() => records = load());
+        },
+        child: const Text('数据'),
+      ),
+    ),
+    child: SafeArea(
+      child: FutureBuilder<List<Map<String, dynamic>>>(
+        future: records,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CupertinoActivityIndicator());
+          }
+          final rows = snapshot.data ?? [];
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (TrainingLog.failed.isNotEmpty)
+                CupertinoButton.filled(
+                  onPressed: retry,
+                  child: Text('${TrainingLog.failed.length} 条未写入 · 点击重试（退出前）'),
+                ),
+              if (snapshot.hasError)
+                CupertinoButton(
+                  onPressed: retry,
+                  child: const Text('读取记录失败 · 重试'),
+                )
+              else if (rows.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(top: 96),
+                  child: Column(
+                    children: [
+                      Icon(CupertinoIcons.clock, size: 48, color: teal),
+                      SizedBox(height: 18),
+                      Text('还没有已保存的记录', style: heading),
+                      SizedBox(height: 8),
+                      Text('完成评估或训练后，在这里查看拉力曲线。', style: caption),
+                    ],
+                  ),
+                ),
+              for (final row in rows)
+                Container(
+                  key: ValueKey(row['id']),
+                  padding: const EdgeInsets.all(16),
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: surface,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${row["project"] ?? row["task"]["protocol"]}',
+                              style: heading,
+                            ),
+                          ),
+                          const _Badge('模拟拉力'),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '${row["startedAt"].toString().substring(0, 16).replaceFirst("T", " ")} · ${row["task"]["hand"]} · ${row["task"]["edgeMm"]} mm · ${row["task"]["grip"]}',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: CupertinoColors.systemGrey,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text('${row["reason"] ?? "—"}'),
+                      if (row['acceptedPB'] is List)
+                        Text('已记录模拟 PB · ${row["acceptedPB"].join(" / ")}'),
+                      if (row['samples'] > 0)
+                        CupertinoButton(
+                          padding: EdgeInsets.zero,
+                          onPressed: () =>
+                              Navigator.of(context)
+                                  .push(SessionRoute(CurvePage(row['id']))),
+                          child: Text(
+                            '${row["legacy"] == true ? "旧版片段" : "查看曲线"} · ${row["samples"]} 点',
+                          ),
+                        ),
+                      if (row["task"]["targetsN"] is Map)
+                        for (final side in ['右手', '左手'])
+                          Text(
+                            '$side · 目标 ${row["task"]["targetsN"][side].round()} N · 完成 ${(row["pulls"] as List).where((p) => p["hand"] == side && p["reason"] == "完成").length} 次',
+                          )
+                      else if (row["task"]["targetN"] is num)
+                        Text('目标 ${row["task"]["targetN"].round()} N'),
+                      if (row['attempts'] is List ||
+                          (row['pulls'] is List && row['pulls'].isNotEmpty))
+                        _Details([
+                          if (row['attempts'] is List)
+                            for (final a in row['attempts'])
+                              Text(
+                                '${a["set"]} 组 ${a["round"]} 轮 · ${a["hand"]} · 峰值 ${a["peakN"].round()} N${a["interrupted"] == true ? " · 中止" : ""}',
+                              )
+                          else if (row['task']['protocol'] == 'light' &&
+                              row['task']['version'] == 2)
+                            for (final p in row['pulls'])
+                              Text(
+                                '${p["hand"]} · ${p["grip"]} · 第 ${p["rep"]} 次 · ${p["meanN"].round()} N',
+                              )
+                          else if (row['task']['alternating'] == true)
+                            for (final p in row['pulls'])
+                              Text(
+                                '${p["hand"]} · 第 ${p["set"]} 组 ${p["rep"]} 次 · ${p["meanN"]?.round() ?? "—"} N · ${p["reason"]}',
+                              )
+                          else if (row['pulls'] is List &&
+                              row['pulls'].isNotEmpty)
+                            Text(
+                              '逐次${row["task"]["protocol"] == "short" ? "峰值" : "平均力"}（N）  ${(row["pulls"] as List).map((p) => p is Map ? p["meanN"] : p).map((n) => n is num ? n.round() : "—").join(" · ")}',
+                            ),
+                        ]),
+                    ],
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    ),
+  );
+}
+
+class ForceChart extends CustomPainter {
+  ForceChart(this.values, this.target);
+  final List<double> values;
+  final double target;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final maxY = math.max(
+      target > 0 ? target / .72 : 360.0,
+      values.fold<double>(0, math.max) * 1.12,
+    );
+    final grid = Paint()..color = const Color(0x26ffffff);
+    for (int i = 0; i <= 4; i++) {
+      final y = size.height * i / 4;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
+    if (target > 0) {
+      final y = size.height * (1 - target / maxY);
+      grid.color = const Color(0xffffc879);
+      for (double x = 0; x < size.width; x += 9) {
+        canvas.drawLine(
+          Offset(x, y),
+          Offset(math.min(size.width, x + 5), y),
+          grid,
+        );
+      }
+    }
+    if (values.isEmpty) return;
+    final path = Path();
+    var last = Offset.zero;
+    for (final (i, value) in values.indexed) {
+      last = Offset(
+        i / 159 * size.width,
+        size.height * (1 - (value / maxY).clamp(0, 1)),
+      );
+      if (i == 0) {
+        path.moveTo(last.dx, last.dy);
+      } else {
+        path.lineTo(last.dx, last.dy);
+      }
+    }
+    final area = Path.from(path)
+      ..lineTo(last.dx, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(
+      area,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x6dc2f68d), Color(0x00c2f68d)],
+        ).createShader(Offset.zero & size),
+    );
+    canvas.drawCircle(last, 4, Paint()..color = mint);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = mint
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5,
+    );
+  }
+
+  @override
+  bool shouldRepaint(ForceChart oldDelegate) => true;
+}
