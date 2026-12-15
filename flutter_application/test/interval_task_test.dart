@@ -3,6 +3,47 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_application/training/interval_task.dart';
 
 void main() {
+  // Shared replay in docs/TRAINING_TASK_AND_IOS.md#f80.
+  test('F80 handoff replay with confirmed early set end', () {
+    final s = IntervalSession(
+      IntervalTask(
+        hand: '右手',
+        grip: '四指半扣',
+        edgeMm: 20,
+        maximumN: 300,
+        repetitions: 3,
+        sets: 1,
+      ),
+    );
+    expect(s.targetN, 240);
+    expect(s.floorN, 210);
+    var t = 0;
+    for (final (end, force, phase) in [
+      (5000, 230.0, TrainingPhase.pull),
+      (10000, 250.0, TrainingPhase.pull),
+      (16000, 0.0, TrainingPhase.recovery),
+      (18600, 200.0, TrainingPhase.pull),
+    ]) {
+      for (; t < end; t += 100) {
+        s.sample(t, force);
+        expect(s.phase, phase, reason: 't=$t');
+        expect(s.lowForce, t == 18500, reason: 't=$t');
+      }
+    }
+    s.endSet();
+    expect(s.phase, TrainingPhase.finished);
+    expect(s.endReason, '训练结束');
+    expect(s.pulls, hasLength(2));
+    expect(s.pulls.first['reason'], '完成');
+    expect(s.pulls.first['meanN'], 240);
+    expect(s.pulls.first['peakN'], 250);
+    expect(s.pulls.last['startMs'], 16000);
+    expect(s.pulls.last['durationMs'], 2500);
+    expect(s.pulls.last['meanN'], 200);
+    expect(s.pulls.last['peakN'], 200);
+    expect(s.pulls.last['reason'], '提前结束本组');
+  });
+
   IntervalSession session({double intensity = .8}) => IntervalSession(
     IntervalTask(
       hand: '右手',

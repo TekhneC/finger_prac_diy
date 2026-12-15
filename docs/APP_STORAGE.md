@@ -4,7 +4,7 @@
 
 ## 本机文件
 
-应用 Documents/CrimpQuest/training 下的 sessions.sqlite 使用 user_version 1。sessions 主键沿用开始时的 Unix 微秒，保留条件、来源、时长、协议、结果摘要及采样数。profile 为单人资料，baselines 按手别、握法、边深及保存时间记录手动基准，plans 按 F80 / F60 分别保存最近一次用户确认的组数和次数。模拟测试不会更新基准。SharedPreferences 保存上次边深和握法，不随备份迁移。
+应用 Documents/CrimpQuest/training 下的 sessions.sqlite 使用 user_version 1。sessions 主键沿用开始时的 Unix 微秒，保留条件、来源、时长、协议、结果摘要及采样数。profile 为单人资料，baselines 按手别、握法、边深及保存时间记录手动基准，plans 按 F80 / F60 分别保存最近一次用户确认的组数和次数。完整的模拟最大指力测试参与模拟 PB 计算，不覆盖手动基准。SharedPreferences 保存上次边深和握法，不随备份迁移。
 
 每个新会话结束保存时写入同名微秒 ID 的 .cq 文件。前四字节为 ASCII CQ01，后续每点 16 字节，小端 int64 会话相对时间（微秒）和 float64 拉力（N）。暂停时间不计入横轴。模拟协议按 100 ms 步长生成，间歇训练按计时器实际回调记录，未对缺口插值。屏幕实时窗口保留 160 点，存档保留全部已产生的点。实时测力需点保存。训练结束前的样本在内存中，强制退出或崩溃可能丢失本次未保存数据。
 
