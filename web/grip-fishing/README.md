@@ -1,8 +1,8 @@
 # Grip Fishing · 晨曦湖
 
-[v0.6 单文件试玩版](../../releases/GripFishing-v0.6.html) · [虹鳟造型依据](docs/trout.md) · [开发 brief](../../docs/planning/Grip-Fishing-Brief.md) · [双端设计](../../docs/planning/CrimpQuest-Training-and-Games.md)
+[本地构建离线试玩包](#本地构建离线试玩包) · [虹鳟造型依据](docs/trout.md) · [开发 brief](../../docs/planning/Grip-Fishing-Brief.md) · [双端设计](../../docs/planning/CrimpQuest-Training-and-Games.md)
 
-下载 HTML 后用桌面 Chrome 或 Edge 打开即可离线试玩。浏览器需要 WebGL 2。游戏不加载在线资源，不上传本地记录。蓝牙联调建议使用下方的本地服务。
+构建完成后，用桌面 Chrome 或 Edge 打开 `index.html` 即可离线试玩。浏览器需要 WebGL 2。游戏不加载在线资源，不上传本地记录。蓝牙联调建议使用下方的本地服务。
 
 ## v0.6 日落时的山体光影与星空
 
@@ -78,17 +78,21 @@ Remove-Item Env:TRANSITIONS, Env:ROUNDS, Env:FRAMES
 
 蓝牙模式按连续设备时间戳累计收线，测量包中每条读数均保留。时间戳异常、数据中断或断连会暂停，玩家确认后另起段。暂停或结算时可导出 CSV，退出前请先保存。导出时间从本轮首个样本开始，段内保留设备时间差，段间用暂停时长或至少 250,001 微秒标记，不对缺口插值。导出文件仅用于试玩复现。
 
-## 开发
+## 本地构建离线试玩包
 
-在本目录使用 Node.js 22 或 24 运行。PowerShell 若限制 npm 脚本，可用 npm.cmd。
+安装 Node.js 22 或 24 后，在仓库根目录运行以下命令。PowerShell 若限制 npm 脚本，可用 npm.cmd。
 
 ```sh
+cd web/grip-fishing
 npm install
 npm run build
-npm start
 ```
 
-访问 [本机试玩页](http://127.0.0.1:4173/)。服务只监听本机。修改源码后重新构建并重启服务。构建输出为本目录的 index.html，内含湖景、脚本、样例和 Three.js 许可。
+生成的 `web/grip-fishing/index.html` 包含湖景、脚本、示例数据和 Three.js 许可。可将该文件单独复制到其他电脑离线试玩，无需启动服务。
+
+## 开发
+
+蓝牙联调时，在 `web/grip-fishing` 目录运行 `npm start`，然后访问[本机试玩页](http://127.0.0.1:4173/)。服务只监听本机。修改源码后重新构建并重启服务。
 
 - 渲染用 Three.js。固定岸边机位采用生成的远景图与实时云层，近景使用水面着色器、程序化鱼竿与卷线器、动态鱼线、虹鳟网格和水花。无水下镜头。音效由 Web Audio 合成。
 - `node tests/visual.mjs` 在固定机位记录云层、入水、跃起、落水及鱼获画面，输出到 test-output 供人工检查。
