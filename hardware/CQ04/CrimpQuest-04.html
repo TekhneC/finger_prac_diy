@@ -1,0 +1,209 @@
+<!doctype html><html lang="zh-CN"><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>CrimpQuest · 04 / 装配评审</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#203336;font:14px/1.5 "Segoe UI","Microsoft Yahei",sans-serif;background:#f6f7f2}header,nav,.line,footer,.controls{display:flex;align-items:center;gap:9px}header{height:66px;background:#142b30;color:white;padding:0 3vw}header b{font:700 22px Arial;letter-spacing:-.8px}header i{color:#cefa60;font:900 26px Arial;letter-spacing:-3px;margin-right:6px}small,.micro{font:600 11px Consolas,monospace;letter-spacing:1px}header small{color:#99b4b9;margin-left:12px}.sp{flex:1}em{font-style:normal;font-size:12px;border-radius:6px;background:#eff3dc;color:#4e6122;padding:5px 9px}main{display:grid;grid-template-columns:minmax(0,1fr) 350px;height:calc(100dvh - 66px)}section{position:relative;overflow:hidden;background:radial-gradient(ellipse,#f6faf7aa,#d6e1df88),radial-gradient(#b8c9c6 1px,transparent 1px) 0 0/21px 21px}canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+aside{background:#fff;border-left:1px solid #d4ded9;padding:22px;overflow:auto}
+h1,h2,p{margin:0}h1{font-size:23px;letter-spacing:-.7px}h2{font-size:16px}p{font-size:13px;color:#597072;line-height:1.7}button{color:inherit;font:inherit;cursor:pointer;background:white;border:1px solid #d2dddb;border-radius:7px;padding:7px 12px}button:hover{background:#edf6df}button.on,.primary{background:#203d40;color:#fff;border-color:transparent}.primary:hover{background:#396260}
+.top{position:absolute;left:4%;top:4%;pointer-events:none}.top h1{font-size:clamp(20px,2.5vw,33px);margin:4px 0}.micro{color:#457973}.controls{position:absolute;top:4%;right:4%;gap:5px}.controls button{padding:6px 10px;font-size:13px}
+.bottom{position:absolute;bottom:3%;left:50%;transform:translateX(-50%);width:min(92%,540px);text-align:center}nav{border:1px solid #d0d9d6;border-radius:12px;background:#fffe;padding:8px;box-shadow:0 6px 20px #243e4412;margin-top:8px}input{accent-color:#177567;min-width:50px;flex:1;width:80px}nav button{border-color:transparent;white-space:nowrap}#percent{font:13px Consolas;min-width:39px}.hint{color:#526869;font-size:12px}
+.details{background:#eff4f0;padding:15px;border-radius:10px;margin:14px 0}.details b{display:block;color:#11685b;font-size:14px;margin:4px 0}.details .line{margin-top:10px}.details button{padding:5px 10px;font-size:12px}
+.row{display:flex;align-items:center;gap:8px;border-bottom:1px solid #edf0ec;height:39px}.row button{border:0;padding:5px 8px;text-align:left;background:transparent;font-size:13px}.row:hover,.row.active{background:#e8f3ee}.row.active{box-shadow:inset 3px 0 #148573}.row.off{opacity:.46}.row span{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 9px}.row small{color:#728883}.row .toggle{color:#387468;font-size:12px}.text{color:#147467;border:0;padding:4px;background:transparent;font-size:12px}footer{margin-top:17px;border-top:1px solid #ddd;padding-top:12px;flex-wrap:wrap}#warning{color:#805521;font-size:12px;margin-top:14px}a{color:#186d65;text-decoration:none;font-size:12px}
+@media(max-width:950px){main{grid-template-columns:minmax(0,1fr) 308px}.controls{top:100px;right:3%}.top{top:2%}aside{padding:14px}}
+@media(max-width:720px){main{display:block;height:auto}section{height:69dvh;min-height:485px}header{height:54px}header small{display:none}header b{font-size:19px}.controls{top:81px}.top p{font-size:11px}.top h1{font-size:19px;margin:1px 0}.bottom{bottom:10px}nav{gap:2px;padding:5px}nav button{padding:7px}aside{border:0}.controls button{padding:4px 8px}}
+</style>
+<header><i>///</i><b>CrimpQuest</b><small>PRODUCT ENGINEERING　 /　 REV 04</small><div class=sp></div><em>装配评审 · 未定型</em></header>
+<main><section id=stage><canvas id=cv></canvas>
+<div class=top><div class=micro>01　/　ASSEMBLY</div><h1>便携式指力计</h1><p>壳体 66 × 74 × 48 mm　·　上下吊环外露</p></div>
+<div class=controls><button id=iso>轴测</button><button id=frontV>正面</button><button id=sideV>侧面</button><button id=backV>背面</button><button id=reset>复位</button></div>
+<div class=bottom><div class=hint>拖动旋转　·　滚轮缩放　·　点选零件查看参数</div>
+<nav><button id=closeV>合拢</button><input aria-label="拆解程度" type=range id=range min=0 max=100 value=62><span id=percent></span><button class=primary id=openV>完全拆解</button><button id=minus>−</button><button id=plus>＋</button></nav></div></section>
+<aside><div class=line><h2>装配清单</h2><div class=sp></div><button class=text id=show>显示全部</button></div><div id=list></div>
+<div class=details><h2 id=title></h2><b id=spec></b><p id=desc></p><div class=line><button id=solo>单独查看</button><button id=hide>移除</button><button id=all>恢复装配</button></div></div>
+<p id=warning>尺寸单位为 mm。螺纹、紧固件、线束和元件细节简化。不可据此判定承载能力或直接投产。</p>
+<footer><button id=snap>保存当前视图</button><button id=measure>尺寸标注</button></footer>
+</aside></main>
+<script>// mm. x right, y up the pull axis, z towards face. Node and browser share these triangles.
+const parts=[],tri=(p,c,a,b,d)=>p.mesh.push([a,b,d,c])
+function part(name,spec,note,d){let p={name,spec,note,d,mesh:[]};parts.push(p);return p}
+const face=(p,c,a,b,d,e)=>{tri(p,c,a,b,d);tri(p,c,d,e,a)}
+function box(p,c,x,y,z,w,h,t,r=0){
+ let rim=[]
+ for(let i=0;i<4;i++)for(let j=0;j<=(r?5:0);j++){
+ let a=(i+j/5)*Math.PI/2
+ rim.push([x+([1,-1,-1,1][i])*(w/2-r)+r*Math.cos(a),y+(i<2?1:-1)*(h/2-r)+r*Math.sin(a)])}
+ let l=z-t/2,u=z+t/2
+ rim.forEach((v,i)=>{let q=rim[(i+1)%rim.length],a=[...v,l],b=[...q,l],d=[...q,u],e=[...v,u]
+ face(p,c,a,b,d,e);tri(p,c,[x,y,u],e,d);tri(p,c,[x,y,l],b,a)})
+}
+function tube(p,c,a,b,r,n=20){
+ const unit=v=>v.map(x=>x/Math.hypot(...v)),cross=([x,y,z],[i,j,k])=>[y*k-z*j,z*i-x*k,x*j-y*i]
+ let w=unit(b.map((x,i)=>x-a[i])),u=unit(cross(w,Math.abs(w[2])<.9?[0,0,1]:[1,0,0])),v=cross(w,u)
+ let pt=(o,k)=>o.map((x,i)=>x+r*(u[i]*Math.cos(k*2*Math.PI/n)+v[i]*Math.sin(k*2*Math.PI/n)))
+ for(let i=0;i<n;i++){let A=pt(a,i),B=pt(a,i+1),D=pt(b,i+1),E=pt(b,i);face(p,c,A,B,D,E);tri(p,c,a,B,A);tri(p,c,b,E,D)}
+}
+// Boundary mesher for orthogonal solids, with mapped circular bores and rounded outer corners
+function solid(p,c,xs,ys,zs,test,holes=[],radius=0){
+ let X=new Set(xs),Y=new Set(ys)
+ for(let [x,y,r] of holes)for(let i=-4;i<=4;i++){X.add(x+i*r/4);Y.add(y+i*r/4)}
+ let axes=[X,Y,new Set(zs)].map(s=>[...s].sort((a,b)=>a-b)),[xx,yy,zz]=axes
+ function point(ijk){let [x,y,z]=ijk.map((i,k)=>axes[k][i])
+ for(let [a,b,r] of holes){
+ let u=x-a,v=y-b,m=Math.max(Math.abs(u),Math.abs(v))
+ if(m>0&&m<=r+1e-6){let s=m/Math.hypot(u,v);return [a+u*s,b+v*s,z]}}
+ if(radius){let u=Math.abs(x)-33+radius,v=Math.abs(y)-37+radius
+ if(u>0&&v>0){let k=Math.max(u,v)/Math.hypot(u,v);x=Math.sign(x)*(33-radius+u*k);y=Math.sign(y)*(37-radius+v*k)}}
+ return [x,y,z]}
+ let nx=xx.length-1,ny=yy.length-1,nz=zz.length-1,mask=new Uint8Array(nx*ny*nz)
+ let idx=([i,j,k])=>(i*ny+j)*nz+k
+ for(let i=0;i<nx;i++)for(let j=0;j<ny;j++)for(let k=0;k<nz;k++){
+ let t=[i,j,k], [x,y,z]=t.map((v,d)=>(axes[d][v]+axes[d][v+1])/2)
+ mask[idx(t)]=test(x,y,z)&&!holes.some(([a,b,r,l,h])=>Math.abs(x-a)<r&&Math.abs(y-b)<r&&z>l&&z<h)}
+ for(let i=0;i<nx;i++)for(let j=0;j<ny;j++)for(let k=0;k<nz;k++){
+ let t=[i,j,k];if(!mask[idx(t)])continue
+ for(let d=0;d<3;d++)for(let s of [-1,1]){
+ let q=t.slice();q[d]+=s;if(q[d]>=0&&q[d]<axes[d].length-1&&mask[idx(q)])continue
+ let a=t.slice();if(s>0)a[d]++
+ let b=a.slice(),e=a.slice();b[(d+1)%3]++;e[(d+2)%3]++;let f=b.slice();f[(d+2)%3]++
+ face(p,c,...(s>0?[a,b,f,e]:[a,e,f,b]).map(point))
+ }}
+}
+const abs=Math.abs,quad=(x,y)=>[[x,y],[-x,y],[x,-y],[-x,-y]],fix=quad(30,30),pcb=quad(20,28)
+const dark='#20343d',black='#16242c',steel='#bdcbd1',gold='#f4c066',lime='#cefa60',ivory='#e4e9e6'
+const front=part('前壳','66 × 74 × 26 · PETG','设计尺寸。板柱与前壳一体，右侧 USB 开窗 18 × 10。左侧为出线预留口。',139)
+const rear=part('后壳','66 × 74 × 22 · PETG','设计尺寸。背面四孔用于合壳。上下敞开，避让受力端。',-104)
+for(let f of [true,false]){
+ let p=f?front:rear,holes=fix.map(([x,y])=>[x,y,f?.85:1.2,-23,9])
+ if(f)holes.push(...pcb.map(([x,y])=>[x,y,.85,13.6,22]))
+ let sym=v=>v.flatMap(a=>[a,-a])
+ solid(p,f?'#38525c':'#47606a',sym([33,32.5,32,31.5,31,30.5,30,27,22.5,17.5]),[...sym([37,36.5,36,35.5,35,34.5,34,30.5,25.5]),-10,10,3,21],f?[0,9,12,13.6,22,24,26]:[-22,-20,-12,-10.5,-8,0],
+ (x,y,z)=>{let side=abs(x)>27 && !(x<0&&abs(y)<10&&abs(z)<8+(f?1:0)) && !(x>0&&y>3&&y<21&&z>12&&z<22)
+ return side||(f?z>24||z>13.6&&abs(abs(x)-20)<2.5&&abs(abs(y)-28)<2.5:z< -20||z< -12&&abs(x)>22.5&&abs(y)<30.5)},holes,3)
+}
+const divider=part('隔板与单端贴片','53.6 × 70 × 1.5 · PETG','隔板贴合后壳两侧台阶。上端一处 30 × 8 × 1 弹性贴片为定位提案，需确认避开应变区。',-33)
+box(divider,ivory,0,0,-11.25,53.6,70,1.5,1.5)
+box(divider,dark,0,30,-10,30,8,1,1)
+const bat=part('锂聚合物电池','34 × 62 × 5 · 1,200 mAh','Adafruit #258 标称包体。含保护电路，线根与插头另计。电池仓净深 8，禁止靠合壳压紧。',-67)
+box(bat,'#c4cdd3',0,0,-17,34,62,5,2)
+box(bat,'#f2a73f',0,28,-17,34.1,6,5.1,1)
+box(bat,'#eef0ee',0,0,-14.42,26,36,.13,1)
+for(let i=0;i<7;i++)box(bat,dark,-5,10-i*2,-14.3,12-i%3*2,.6,.12)
+for(let i=0;i<2;i++)tube(bat,i?'#ef5d49':dark,[9+i*2,30,-17],[18+i*2,33,-17],.7)
+const cell=part('S 型测力传感器','50.8 × 76.2 × 19 · 300 kgf','实购台账外廓，DYLY-103 同规格参考合金钢。开槽、中心孔、线根及螺纹深度为示意。',0)
+solid(cell,'#bac7cf',[-25.4,-19,19,25.4],[-38.1,-17,-14,14,17,38.1],[-9.5,9.5],(x,y)=>!(y>14&&y<17&&x<19||y< -14&&y> -17&&x> -19),[[0,0,10,-10,10]])
+const ring=part('吊环与锁母','M12 × 1.75 · 304 不锈钢吊环','仅螺纹与吊环材质按台账。环形、螺杆、螺母均示意，不计入机身尺寸。',0)
+for(let s of [-1,1]){
+ tube(ring,steel,[0,s*38.1,0],[0,s*48.1,0],10.95,6)
+ tube(ring,'#8c9ba2',[0,s*48.1,0],[0,s*54,0],8)
+ let V=(a,b)=>[(15+4.5*Math.cos(b))*Math.cos(a),s*(68+(15+4.5*Math.cos(b))*Math.sin(a)),s*4.5*Math.sin(b)]
+ for(let i=0;i<56;i++)for(let j=0;j<16;j++){let a=i*Math.PI/28,b=j*Math.PI/8,h=Math.PI/28,k=Math.PI/8;face(ring,steel,V(a,b),V(a+h,b),V(a+h,b+k),V(a,b+k))}
+}
+const board=part('定制载板','48 × 64 × 1.6 · FR-4','双层板，四个 Ø2.4 孔，中心距 40 × 56。20 个分线焊盘，连接见 pads.csv。',35)
+solid(board,'#16766d',[-24,24],[-32,32],[12,13.6],()=>true,pcb.map(([x,y])=>[x,y,1.2,11,14]))
+for(let [x,y] of [[0,24,1,"X1"],[3,24,2,"X2"],[6,24,3,"X3"],[9,24,4,"X4"],[12,24,5,"X5"],[15,24,6,"X6"],[-3,21,2,"A1"],[-3,18,1,"A2"],[-3,15,3,"A3"],[-3,12,4,"A4"],[15,0,5,"I1"],[15,-3,6,"I2"],[15,-6,1,"I3"],[15,-9,2,"I4"],[-21,7,2,"J1"],[-21,4,1,"J2"],[-21,1,7,"J3"],[-21,-2,8,"J4"],[-15,-3,7,"A5"],[-15,-6,8,"A6"]]) {tube(board,gold,[x,y,13.6],[x,y,13.68],.95,16);tube(board,dark,[x,y,13.68],[x,y,13.69],.45,12)}
+const cpu=part('XIAO ESP32C3','21 × 17.8 · BLE 5','Seeed 113991054。平面尺寸来自官方，总高、USB 位置、天线和焊点等需按板本复测。',62)
+box(cpu,black,13.5,12,14.8,21,17.8,1.2,.7)
+box(cpu,steel,10,12,16.6,11,11,2.4,.8)
+box(cpu,steel,20.5,12,17.1,9,9,3.4,.6)
+box(cpu,black,25.05,12,17.1,.15,7.7,2.4)
+box(cpu,'#84939c',25.14,12,17.1,.1,5.8,.65)
+for(let i=0;i<7;i++)for(let y of [4,20])box(cpu,gold,5.88+2.54*i,y,15.45,1.45,1.5,.15,.3)
+const adc=part('CS1237 采集板','12.5 × 26.5 · 外部 2.5 V','冠拓模块台账尺寸，旋转 90° 排布。焊接后按 8 mm 包络评估，需核对排针、引脚与基准。',62)
+box(adc,'#29599c',-11,13,16,12.5,26.5,1.6,.5)
+box(adc,black,-11,14,17.7,5.8,5,1.8,.25)
+for(let i=0;i<4;i++)for(let y of [1.57,24.43])tube(adc,gold,[-14.81+2.54*i,y,13.6],[-14.81+2.54*i,y,17.4],.7,10)
+for(let i=0;i<4;i++)box(adc,steel,-14+i*2,7,17.2,1,2,.8)
+const imu=part('六轴 IMU','25.3 × 17.8 × 4.6 · #4503','LSM6DS3TR-C，I²C 0x6A / 0x6B。用于机身倾斜和短时相对旋转。',62)
+box(imu,'#493e83',0,-10,15,25.3,17.8,1.6,.6)
+box(imu,black,0,-10,16.3,2.5,3,1,.15)
+for(let x of [-10,10])box(imu,ivory,x,-10,17.3,5,6,3,.3)
+for(let i=0;i<8;i++)tube(imu,gold,[-9+i*2.54,-17,15.8],[-9+i*2.54,-17,16],.75,10)
+const ant=part('天线预留区','32 × 7 × 1 · 占位','仅作空间预留。随附天线和线缆须实测，金属邻近条件下需复测 BLE。',88)
+box(ant,black,0,-24,23.5,32,7,1,1)
+for(let i=0;i<6;i++)box(ant,gold,-12+i*4,-24,22.99,2,4,.02)
+const badge=part('面盖标识','表面印刷 · 示意','非结构件，标识不计入外廓。',139)
+for(let i=0;i<3;i++)box(badge,lime,-18+i*5,15+i*2,26.02,3,7+i*4,.04,.9)
+for(let i=0;i<5;i++)box(badge,'#8aa5ac',17+i*1.8,-26,26.02,.6,3,.04)
+if(typeof module!='undefined')module.exports=parts
+</script><script>
+const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d'),rgba=h=>parseInt(h.slice(1),16)
+let yaw=-1.02,pitch=.31,zoom=1,sel=-1,expl=.9,mask=parts.map(()=>true),showMM=false,anim=0,w,h,img,depth,ids,scheduled=false
+const scene=parts.map(p=>p.mesh.map(([a,b,c,color])=>{
+ let [x,y,z]=b.map((v,i)=>v-a[i]),[u,v,t]=c.map((v,i)=>v-a[i]),nx=y*t-z*v,ny=z*u-x*t,nz=x*v-y*u,m=Math.hypot(nx,ny,nz)||1
+ return [a,b,c,rgba(color),nx/m,ny/m,nz/m]}))
+function draw(){
+ scheduled=false
+ let ratio=Math.min(1.5,devicePixelRatio),W=Math.round(cv.clientWidth*ratio),H=Math.round(cv.clientHeight*ratio)
+ if(!W||!H)return
+ if(w!==W||h!==H){cv.width=w=W;cv.height=h=H;img=ctx.createImageData(w,h);depth=new Float32Array(w*h);ids=new Int16Array(w*h)}
+ let pixels=img.data;pixels.fill(0);depth.fill(-9999);ids.fill(-1)
+ let A=Math.cos(yaw),B=Math.sin(yaw),C=Math.cos(pitch),D=Math.sin(pitch)
+ let one=mask.filter(Boolean).length===1,offset=one?parts[mask.indexOf(true)].d:0
+ let sc=Math.min((h-(w/ratio<620?160:126)*ratio)/205,w/(125+expl*221))*zoom
+ let mx=w/2-(one?0:17*B*expl*sc),my=h/2+(w/ratio<620?17:0)*ratio
+ let shift=0
+ function project([x,y,z]){z+=shift;let k=z*A-x*B;return [mx+sc*(x*A+z*B),my-sc*(y*C-k*D),y*D+k*C]}
+ for(let id=0;id<scene.length;id++){
+ if(!mask[id]||id===11&&!mask[0]&&!one)continue
+ shift=(parts[id].d-offset)*expl
+ for(let [a,b,c,col,nx,ny,nz] of scene[id]){
+ let k=nz*A-nx*B,Z=ny*D+k*C;if(Z<=0)continue
+ let X=nx*A+nz*B,Y=ny*C-k*D,dot=-.43*X+.72*Y+.54*Z
+ let f=.64+.41*Math.max(0,dot)+.09*Z+.12*Y+(sel===id?.14:0)
+ let gl=48*Math.pow(Math.max(0,-.23*X+.39*Y+.89*Z),22)
+ let R=(col>>16)*f+gl,G=((col>>8)&255)*f+gl,Hc=(col&255)*f+gl
+ if(sel===id&&!one){R*=.88;G+=18;Hc+=6}
+ let [ax,ay,az]=project(a),[bx,by,bz]=project(b),[cx,cy,cz]=project(c)
+ let x0=Math.max(0,Math.ceil(Math.min(ax,bx,cx))),x1=Math.min(w-1,Math.floor(Math.max(ax,bx,cx))),y0=Math.max(0,Math.ceil(Math.min(ay,by,cy))),y1=Math.min(h-1,Math.floor(Math.max(ay,by,cy)))
+ let den=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);if(Math.abs(den)<1e-9)continue
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+ let u=((by-cy)*(x-cx)+(cx-bx)*(y-cy))/den
+ if(u<-.00001)continue
+ let v=((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/den
+ if(v<-.00001||u+v>1.00001)continue
+ let z=u*az+v*bz+(1-u-v)*cz,i=y*w+x
+ if(z<depth[i])continue
+ depth[i]=z;ids[i]=id;let j=i*4;pixels[j]=R;pixels[j+1]=G;pixels[j+2]=Hc;pixels[j+3]=255
+ }
+ }}
+ for(let i=w+1;i<w*h-w-1;i++)if(ids[i]>=0){
+ let e=Math.max(depth[i+1],depth[i-1],depth[i+w],depth[i-w])-depth[i]
+ let edge=ids[i+1]!=ids[i]||ids[i+w]!=ids[i]||ids[i-1]!=ids[i]||ids[i-w]!=ids[i]
+ let shade=edge?.76:e>1.5?.78:1
+ if(shade<1){let j=4*i;for(let k=0;k<3;k++)pixels[j+k]*=shade;if(edge&&ids[i]===sel){pixels[j]=29;pixels[j+1]=192;pixels[j+2]=154}}
+ }
+ ctx.putImageData(img,0,0)
+ $('measure').textContent=showMM?(yaw===0?'切至厚度':'关闭标注'):'尺寸标注';if(showMM){
+ ctx.font='bold '+13*ratio+'px Consolas';ctx.textAlign='center';ctx.fillStyle=ctx.strokeStyle='#136a63';ctx.lineWidth=ratio
+ let side=Math.abs(B)>.8,L=side?48:66
+ function dim(x,y,l,txt,rot){ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.beginPath();for(let t of [-1,1]){ctx.moveTo(t*24*ratio,0);ctx.lineTo(t*l/2,0);ctx.lineTo(t*l/2,5*ratio);ctx.lineTo(t*l/2,-5*ratio)}ctx.stroke();ctx.fillText(txt,0,4*ratio);ctx.restore()}
+ dim(mx+(side?-2:0)*sc,my-45*sc,L*sc,L+' mm',0);dim(mx+(L/2+9)*sc,my,74*sc,'74 mm',-Math.PI/2)
+ }}
+function render(){if(!scheduled){scheduled=true;requestAnimationFrame(draw)}}
+function ui(){
+ $('percent').textContent=Math.round(expl*100)+'%';$('range').value=Math.round(expl*100)
+ let p=parts[sel];$('title').textContent=p?p.name:'整机 · 结构评审';$('spec').textContent=p?p.spec:'66 × 76.2 × 48 · 不含吊环和锁母'
+ $('desc').textContent=p?p.note:'前部为载板，后部为独立电池仓。中间钢体沿上下方向受力，打印外壳只作保护。'
+ $('solo').disabled=$('hide').disabled=!p;$('hide').textContent=mask[sel]?'移除':'装回'
+ $('list').innerHTML=parts.map((p,i)=>'<div class="row '+(i===sel?'active ':'')+(mask[i]?'':'off')+'"><button class=sp data-i="'+i+'"><small>'+String(i+1).padStart(2,'0')+'</small><span style="background:'+p.mesh[0][3]+'"></span>'+p.name+'</button><button class=toggle data-t="'+i+'">'+(mask[i]?'移除':'装回')+'</button></div>').join('')
+ $('measure').classList.toggle('on',showMM);render()}
+function toggle(i){mask[i]=!mask[i];if(i===0)mask[11]=mask[0];if(i===11&&mask[i])mask[0]=true;sel=i;showMM=false;ui()}
+$('list').onclick=e=>{let b=e.target.closest('button');if(!b)return;if(b.dataset.i!=null){sel=+b.dataset.i;ui()}else toggle(+b.dataset.t)}
+$('hide').onclick=()=>toggle(sel);$('solo').onclick=()=>{mask=parts.map((_,i)=>i===sel);showMM=false;ui()}
+$('show').onclick=$('all').onclick=()=>{mask.fill(true);sel=-1;ui()}
+function view(y,p){yaw=y;pitch=p;showMM=false;zoom=1;ui()}
+$('iso').onclick=()=>view(-1.02,.31);$('frontV').onclick=()=>view(0,0);$('sideV').onclick=()=>view(-Math.PI/2,0);$('backV').onclick=()=>view(Math.PI,0)
+$('reset').onclick=()=>{anim++;expl=.9;mask.fill(true);sel=-1;view(-1.02,.31)}
+$('measure').onclick=()=>{if(showMM&&yaw!==0){showMM=false;ui();return}let side=showMM;anim++;expl=0;mask.fill(true);mask[5]=false;sel=-1;view(side?-Math.PI/2:0,0);showMM=true;ui()}
+function slide(v){let i=++anim,a=expl,t=performance.now();showMM=false;function step(now){if(i!==anim)return;let k=Math.min(1,(now-t)/430);expl=a+(v-a)*k*k*(3-2*k);$('range').value=Math.round(expl*100);$('percent').textContent=$('range').value+'%';render();if(k<1)requestAnimationFrame(step);else ui()}requestAnimationFrame(step)}
+$('openV').onclick=()=>slide(1);$('closeV').onclick=()=>slide(0)
+$('range').oninput=e=>{anim++;expl=e.target.value/100;showMM=false;ui()}
+function magnify(f){zoom=Math.max(.5,Math.min(5,zoom*f));render()}
+$('plus').onclick=()=>magnify(1.2);$('minus').onclick=()=>magnify(1/1.2)
+cv.onwheel=e=>{e.preventDefault();magnify(Math.exp(-e.deltaY*.001))}
+let down
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);down=[e.clientX,e.clientY,yaw,pitch]}
+cv.onpointermove=e=>{if(!down)return;let [x,y,a,b]=down;yaw=a+(e.clientX-x)*.009;pitch=Math.max(-1.55,Math.min(1.55,b+(e.clientY-y)*.009));showMM=false;render()}
+cv.onpointercancel=()=>down=null
+cv.onpointerup=e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<4){sel=ids[Math.floor(e.offsetY*h/cv.clientHeight)*w+Math.floor(e.offsetX*w/cv.clientWidth)]??-1}down=null;ui()}
+$('snap').onclick=()=>{draw();let a=document.createElement('a');a.href=cv.toDataURL();a.download='CQ04.png';a.click()}
+new ResizeObserver(render).observe(cv);ui()
+</script></html>

@@ -14,8 +14,8 @@
  *   GND         <-> GND
  *
  * Load Cell (300kg S-type, tension-positive) -> CS1237 Sensor Side:
- *   Red   (E+) -> E+
- *   Black (E-) -> GND (adjacent to E+)
+ *   Red   (E+) -> ESP32 3V3 (leave module E+ open)
+ *   Black (E-) -> ESP32 GND (shared with ADC)
  *   White (S+) -> AIN+
  *   Green (S-) -> AIN-
  *   Yellow     -> Shield (tape off or connect to GND; NEVER touch 3.3V)
@@ -79,7 +79,12 @@ int32_t  tareOffset      = 0;
 float    scaleFactor     = 10000.0f; // Raw counts per 1.0 kg (update via Serial calibration)
 uint32_t measStartUs     = 0;
 bool     serialPrintLive = false;
+bool     rawMonitor      = false; // 1x raw/mV stream for wire-tug checks
 uint32_t lastPrintMs     = 0;
+
+// 1x, external 2.5 V ref: ±2^23 counts = ±0.5 * 2.5 V = ±1250 mV
+static const uint8_t CS1237_RAW_MONITOR_CFG = 0x60;
+static const float RAW_1X_MV_PER_COUNT = 1250.0f / 8388608.0f;
 
 // Averaging accumulator
 int64_t avgAccum = 0;
@@ -268,6 +273,32 @@ void doTare() {
   Serial.printf("[Tare] New zero offset = %ld\n", (long)tareOffset);
 }
 
+void stopRawMonitor() {
+  rawMonitor = false;
+  avgAccum = 0;
+  avgCount = 0;
+  csWriteConfig(CS1237_CONFIG_BYTE);
+  delay(20);
+  Serial.println("[RAW] Stream OFF. Restored 128x config.");
+}
+
+void startRawMonitor() {
+  serialPrintLive = false;
+  csWriteConfig(CS1237_RAW_MONITOR_CFG);
+  delay(30);
+  uint8_t rb = csReadConfig();
+  avgAccum = 0;
+  avgCount = 0;
+  sampleCountInBuf = 0;
+  rawMonitor = true;
+  lastPrintMs = 0;
+  Serial.printf("[RAW] 1x stream ON (readback 0x%02X). Type 'r' to stop.\n", rb);
+  Serial.println("[RAW] |mV| < 2 => OK. A loose lead sits near -220 mV (FAULT).");
+  if (rb != CS1237_RAW_MONITOR_CFG) {
+    Serial.println("[RAW] WARNING: config mismatch. Check SCLK/DOUT.");
+  }
+}
+
 // ===================== BLE Callbacks =====================
 class ServerCallbacks : public BLEServerCallbacks {
   void onConnect(BLEServer* pServer) override {
@@ -383,13 +414,22 @@ void handleSerialCommands() {
   if (line.length() == 0) return;
 
   if (line == "t" || line == "T") {
+    if (rawMonitor) stopRawMonitor();
     doTare();
   } else if (line == "d" || line == "D") {
+    if (rawMonitor) stopRawMonitor();
     runDiagnostics();
+  } else if (line == "r" || line == "R") {
+    if (rawMonitor) stopRawMonitor();
+    else startRawMonitor();
   } else if (line == "p" || line == "P") {
-    serialPrintLive = !serialPrintLive;
-    Serial.printf("[CLI] Live print: %s\n", serialPrintLive ? "ON" : "OFF");
+    if (rawMonitor) stopRawMonitor();
+    else {
+      serialPrintLive = !serialPrintLive;
+      Serial.printf("[CLI] Live print: %s\n", serialPrintLive ? "ON" : "OFF");
+    }
   } else if (line.startsWith("c ") || line.startsWith("C ")) {
+    if (rawMonitor) stopRawMonitor();
     float knownKg = line.substring(2).toFloat();
     if (knownKg <= 0.01f) {
       Serial.println("[Cal] Error: weight must be > 0 (e.g. 'c 10.2')");
@@ -406,7 +446,7 @@ void handleSerialCommands() {
     Serial.printf("[Cal] Saved! delta=%ld, known=%.2f kg -> scaleFactor=%.2f\n",
                   (long)delta, knownKg, scaleFactor);
   } else {
-    Serial.println("Commands: 't' = Tare | 'c <kg>' = Calibrate (e.g. 'c 10.2') | 'p' = Toggle live print");
+    Serial.println("Commands: 'r' = Raw mV stream | 't' = Tare | 'c <kg>' = Calibrate | 'p' = Live kg | 'd' = Diagnostics");
   }
 }
 
@@ -424,7 +464,7 @@ void setup() {
   doTare();
   bleInit();
 
-  Serial.println("Commands: 't' = Tare | 'c <kg>' = Calibrate | 'p' = Toggle live print | 'd' = Diagnostics");
+  Serial.println("Commands: 'r' = Raw mV stream | 't' = Tare | 'c <kg>' = Calibrate | 'p' = Live kg | 'd' = Diagnostics");
 }
 
 void loop() {
@@ -432,6 +472,7 @@ void loop() {
 
   if (pendingTare) {
     pendingTare = false;
+    if (rawMonitor) stopRawMonitor();
     doTare();
   }
   if (pendingBattery) {
@@ -452,6 +493,16 @@ void loop() {
       int32_t raw = (int32_t)(avgAccum / avgCount);
       avgAccum = 0;
       avgCount = 0;
+
+      if (rawMonitor) {
+        if (millis() - lastPrintMs >= 100) {
+          lastPrintMs = millis();
+          float mV = (float)raw * RAW_1X_MV_PER_COUNT;
+          const char* state = (mV > -2.0f && mV < 2.0f) ? "OK" : "FAULT";
+          Serial.printf("raw=%8ld  %+7.1f mV  %s\n", (long)raw, mV, state);
+        }
+        return;
+      }
 
       float weightKg = (float)(raw - tareOffset) / scaleFactor;
 

@@ -1,0 +1,6 @@
+part,x_mm,y_mm,z_mm,triangles,volume_mm3,bad_edges
+Front,70,86,26,28984,37527.09,0
+Rear,70,86,24,34308,37881.34,0
+Divider,63,72,1.5,1284,5845.55,0
+PCB-fit,48,64,1.6,828,4886.45,0
+USB-plug,5,20,12,68,915.84,0

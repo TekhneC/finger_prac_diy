@@ -1,0 +1,240 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CrimpQuest · 便携式指力计</title>
+<style>
+*{box-sizing:border-box}body{--blue:#3055e7;--ink:#151e32;--muted:#646f82;--line:#e3e7ef;--soft:#edf2ff;margin:0;color:var(--ink);font:14px/1.55 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:#fff}
+button,input{font:inherit;cursor:pointer;accent-color:var(--blue)}button{color:inherit;background:none;border:0;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:36px;padding:0 12px;transition:background .16s,color .16s,box-shadow .16s,transform .16s;white-space:nowrap}
+button:hover:not(:disabled){background:#edf1f9;color:var(--blue)}button:active:not(:disabled){transform:scale(.97)}button:focus-visible,input:focus-visible{outline:3px solid #6586ff;outline-offset:-2px}button:disabled{opacity:.35;cursor:default}
+svg.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.75;flex:none}h1,h2,p{margin:0}h2{font-size:17px}p{font-size:13px;color:var(--muted)}[hidden]{display:none!important}
+header,.brand,.flex,.group,.dock,.toolbar,.row,.modes{display:flex;align-items:center;gap:8px}.grow{flex:1}
+header{height:74px;padding:0 2.3vw;border-bottom:1px solid var(--line);justify-content:space-between;position:relative;background:white;z-index:2}
+.brand{font:750 23px/1 Arial;letter-spacing:-1.2px;gap:10px}.brand small{font:600 11px Consolas,monospace;color:#69758e;letter-spacing:.3px;background:#f2f4f9;padding:5px 8px;border-radius:6px}
+.modes,.group{padding:4px;background:#eef1f6;border-radius:13px;gap:3px}.modes{position:absolute;left:50%;transform:translateX(-50%)}
+.modes button,.group button{color:#56627a;font-size:13px;font-weight:500;padding:0 15px;min-height:34px}.on,.group button.on,.modes button.on{color:var(--blue);background:#fff;box-shadow:0 1px 5px #2235671a;font-weight:600}
+#snap,#solo{color:#fff;background:var(--blue);font-weight:600}#snap:hover,#solo:hover{color:white;background:#2443bb}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(335px,26vw,426px);height:calc(100dvh - 74px)}
+section{isolation:isolate;position:relative;overflow:hidden;background:radial-gradient(ellipse at 46% 44%,#fff 0%,#f3f6fb 61%,#e9edf6 100%)}
+section:before{content:"";position:absolute;inset:0;background:radial-gradient(#8e9cb441 .85px,transparent 1.1px) center/22px 22px;mask-image:linear-gradient(#0000,#000 32%,#000 75%,#0000);z-index:-1}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+.intro{position:absolute;top:4.7%;left:4.7%;pointer-events:none}.kicker{color:var(--blue);display:flex;align-items:center;gap:8px;font:600 11px/1.4 Consolas,monospace;letter-spacing:1.6px}.kicker:before{content:"";height:2px;width:23px;background:currentColor}
+h1{font-size:clamp(25px,2.45vw,42px);letter-spacing:-1.4px;line-height:1.32;margin:7px 0}.intro p{font-size:13px;font-variant-numeric:tabular-nums}.intro span{color:#94a1b5;margin:0 6px}
+.group,.toolbar,.dock{backdrop-filter:blur(14px);border:1px solid #fff;background:#ffffffd9;box-shadow:0 4px 20px #1d31620c,0 1px 4px #1d31620e}
+.group{position:absolute;right:4%;top:5%}.group button{padding:0 12px}.group button.on{background:#e9efff;box-shadow:none}
+.toolbar{position:absolute;right:4%;bottom:17%;flex-direction:column;border-radius:15px;padding:4px;gap:1px}.toolbar button,.square{width:37px;padding:0}.toolbar hr{margin:3px;border:0;border-top:1px solid var(--line);width:24px}
+.controls{position:absolute;bottom:4.5%;left:50%;transform:translateX(-50%);width:min(510px,82%);text-align:center}
+.dock{padding:9px;border-radius:18px;gap:10px}.dock button{min-height:38px;font-weight:600;font-size:13px}.dock button.on{background:var(--ink);color:white}.dock input{width:0;flex:1;min-width:35px;margin:0;height:24px}#percent{font:600 13px Consolas,monospace;min-width:35px;color:var(--blue)}.tip{font-size:12px;margin-top:13px;color:#727e93}
+aside{display:flex;flex-direction:column;overflow:hidden;border-left:1px solid var(--line);background:#fff}
+.heading{padding:21px 21px 14px;border-bottom:1px solid var(--line)}#count{color:var(--blue);font:600 12px Consolas,monospace;background:var(--soft);border-radius:7px;padding:4px 7px}.heading p{font-size:12px;margin:5px 0 0}.heading button{color:var(--blue);font-size:13px;padding:0 6px}.heading .flex{gap:5px}
+#list{flex:1;overflow:auto;min-height:0;padding:8px 12px;scrollbar-width:thin;scrollbar-color:#dfe5ee transparent}
+.row{width:100%;position:relative;min-height:47px;height:clamp(47px,5.6dvh,62px);border-radius:11px;justify-content:start;text-align:left;padding:0 12px;gap:12px;font-size:14px;font-weight:500;margin-bottom:2px}
+.row img{width:36px;height:36px;object-fit:contain;transition:opacity .2s,transform .2s}.row:hover img{transform:scale(1.1)}
+.row .ic{color:#667791;width:17px}.row.off{color:#79849a}.off img{opacity:.36;filter:grayscale(.9)}.off .ic{color:#9aa6b9}.row.active{background:var(--soft);color:var(--blue)}.row.active .ic{color:inherit}.row.active:before{content:"";position:absolute;width:3px;height:20px;background:var(--blue);left:0;border-radius:4px}
+.row small{font:500 11px Consolas;color:#8792a8}.row.off .grow{text-decoration:line-through;text-decoration-color:#9aa6b980}
+.details{padding:15px 22px 16px;border-top:1px solid var(--line);box-shadow:0 -4px 15px #1f365707;max-height:40%;overflow:auto}.details h2{font-size:15px}.details b{display:block;margin-bottom:4px;font-size:13px;color:var(--blue)}.details button{font-size:12px;min-height:32px}.details .actions{margin-top:12px}.details p{line-height:1.65}#warning{font-size:11px;padding:11px 21px;background:#fafbfd;border-top:1px solid var(--line)}
+dialog{border:0;border-radius:18px;width:min(94vw,950px);padding:14px;box-shadow:0 25px 120px #13223b44}dialog::backdrop{background:#131c3266;backdrop-filter:blur(6px)}dialog .flex{margin:0 4px 10px 12px}
+@media(max-width:1080px){.modes button{padding:0 10px}.brand small{display:none}.group{top:95px;right:auto;left:4.7%}.intro{top:21px}.kicker{display:none}h1{margin:0 0 4px}.group button{min-height:30px}.toolbar{right:2%;bottom:20%}.controls{width:93%}header{height:65px}main{height:calc(100dvh - 65px)}}
+@media(max-width:850px){header .flex span{display:none}header .flex button{width:37px;padding:0}.brand{font-size:19px}.modes button{font-size:12px;padding:0 9px}.modes .ic{display:none}}
+@media(max-width:720px){body{height:100dvh;display:flex;flex-direction:column;overflow:hidden}header{padding:0 14px;height:54px;flex:none}main{display:flex;flex-direction:column;flex:1;min-height:0;height:auto}section{height:50%;min-height:225px;flex:none}.modes{top:calc(100% + 9px);width:max-content}.modes button{min-height:30px;padding:0 13px}.modes .ic{display:block;width:15px}.intro{top:54px;left:14px}.intro h1{font-size:17px;letter-spacing:-.4px}.intro p,.tip{display:none}.group{top:53px;left:auto;right:10px;padding:2px;gap:0}.group button{min-height:29px;padding:0 8px;font-size:12px}.toolbar{bottom:65px;padding:1px}.toolbar button{width:31px;min-height:32px}.toolbar hr{display:none}.controls{bottom:10px;width:min(94%,480px)}.dock{padding:5px;gap:5px;border-radius:14px}.dock button{padding:0 8px;font-size:12px;min-height:34px}aside{border:0;border-top:1px solid var(--line);min-height:0;flex:1;position:relative}.heading{padding:6px 14px}.heading h2{font-size:16px}.heading p{margin-top:0}.row{height:49px}#list{padding:4px 9px}#warning{display:none}.details{max-height:45%;padding:8px 14px}.details p{font-size:12px}.details .actions{margin-top:5px}.details h2{font-size:14px}}
+@media(max-height:670px){#warning,.tip{display:none}.details{max-height:39%}.heading{padding-block:6px}.heading p{margin:0}.toolbar{bottom:23%}}
+@media(max-height:480px) and (orientation:landscape){main{display:grid;grid-template-columns:minmax(0,1fr) 292px}section{height:100%;min-height:0}.modes{top:7px}.intro,.group,.heading p{display:none}.toolbar{bottom:26%}.controls{bottom:4px}.dock{padding:3px}.details{max-height:35%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+#empty{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;max-width:70%;min-width:195px}#empty p{margin:4px 0 10px}#restore{background:var(--ink);color:white}
+@media(max-width:365px){.modes button{padding-inline:7px}.group button{padding-inline:6px}.row{gap:7px}.intro h1{font-size:15px}.intro{top:60px}}
+@media(max-width:540px) and (max-height:640px){.intro{display:none}.group{top:51px;left:50%;right:auto;transform:translateX(-50%)}.toolbar{bottom:55px}}
+@media(max-height:480px) and (orientation:landscape){body{height:100dvh}.modes button{padding-inline:8px}.modes .ic{display:none}.brand{font-size:0;gap:0}header{height:50px}main{height:calc(100dvh - 50px)}.toolbar{right:5px}.dock button{padding-inline:4px}.details{max-height:55%}.controls{width:96%}}
+</style></head>
+<body><header>
+<div class=brand><svg width="31" height="31" viewBox="0 0 32 32" aria-hidden="true"><path fill="#3055e7" d="M0 27 11 5h6L6 27zm10 0L21 5h6L16 27zm10 0 6-12 6 12z"/></svg>CrimpQuest<small>V0.5</small></div>
+<nav class=modes aria-label="浏览模式"><button id=assembly>结构探索</button><button id=power>电池走线</button><button id=measure>尺寸标注</button></nav>
+<div class=flex><button id=diagram title="电池接线图"><span>接线图</span></button><button id=snap title="保存当前视图"><span>保存视图</span></button></div></header>
+<main><section id=stage><canvas id=cv aria-label="指力计三维模型，可拖动旋转，点选部件查看参数"></canvas><div id=empty hidden><h2>已拆下全部部件</h2><p>点击清单中的部件即可装回</p><button id=restore>全部装回</button></div>
+<div class=intro><div class=kicker>CRIMPQUEST　 /　 05</div><h1 id=hero>便携式指力计</h1><p id=sub>66 × 74 × 48 mm <span>·</span> 壳体设计尺寸</p></div>
+<div class=group aria-label="视角"><button id=iso>轴测</button><button id=frontV>正面</button><button id=sideV>侧面</button><button id=backV>背面</button></div>
+<div class=toolbar><button id=plus title="放大"></button><button id=minus title="缩小"></button><hr><button id=reset title="复位视角与装配"></button></div>
+<div class=controls><div class=dock><button id=closeV>合拢</button><input aria-label="拆解程度" type=range id=range min=0 max=100 value=90><span id=percent></span><button id=openV>拆解</button></div><p class=tip>拖动旋转　 ·　 滚轮缩放　 ·　 点选模型查看参数</p></div>
+</section>
+<aside><div class=heading><div class=flex><h2>部件清单</h2><span id=count aria-live=polite></span><div class=grow></div><button id=undo title="撤销上一步"></button><button id=show>全部装回</button></div><p>点击任意一行拆下部件，再点一次装回</p></div>
+<div id=list role=group aria-label="装配部件"></div>
+<div class=details id=details hidden><div class=flex><h2 id=title class=grow></h2><button class=square id=dismiss title="收起详情"></button></div><b id=spec></b><p id=desc></p><div class="flex actions"><button id=solo>单独查看</button><button id=all>返回装配</button></div></div>
+<p id=warning>试装模型 · 吊环、线束和模块细节为示意，尺寸待实测。</p>
+</aside></main>
+<dialog id=schem><div class=flex><h2 class=grow>电池接线图</h2><button id=exitD title="关闭"></button></div>/*SCHEM*/</dialog>
+<script>/*MODEL*/</script><script>
+
+
+const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d'),rgba=h=>parseInt(h.slice(1),16)
+let yaw=-1.02,pitch=.31,zoom=1,sel=-1,expl=.9,mask=parts.map(()=>true),showMM=false,anim=0,w,h,img,depth,ids,scheduled=false
+const scene=parts.map(p=>p.mesh.map(([a,b,c,color])=>{
+ let [x,y,z]=b.map((v,i)=>v-a[i]),[u,v,t]=c.map((v,i)=>v-a[i]),nx=y*t-z*v,ny=z*u-x*t,nz=x*v-y*u,m=Math.hypot(nx,ny,nz)||1
+ return [a,b,c,rgba(color),nx/m,ny/m,nz/m]}))
+function draw(){
+ scheduled=false
+ let ratio=Math.min(down ? .75 : 1.5,devicePixelRatio),W=Math.round(cv.clientWidth*ratio),H=Math.round(cv.clientHeight*ratio)
+ if(!W||!H)return
+ if(w!==W||h!==H){cv.width=w=W;cv.height=h=H;img=ctx.createImageData(w,h);depth=new Float32Array(w*h);ids=new Int16Array(w*h)}
+ let pixels=img.data;pixels.fill(0);depth.fill(-9999);ids.fill(-1)
+ let A=Math.cos(yaw),B=Math.sin(yaw),C=Math.cos(pitch),D=Math.sin(pitch)
+ let one=mask.filter(Boolean).length===1,offset=one?parts[mask.indexOf(true)].d:0
+ let mobile=window.innerWidth<=720,short=window.innerHeight<=480&&window.innerWidth>window.innerHeight
+ let topSpace=(short?10:mobile?86:window.innerWidth<=1080?132:110)*ratio
+ let bottomSpace=(short?52:mobile?58:104)*ratio
+ let avail=Math.max(90*ratio,h-topSpace-bottomSpace)
+ let sc=Math.min(avail/(showMM?110:187),w/(125+expl*221))*zoom
+ let mx=w/2-(one?0:17*B*expl*sc),my=(h+topSpace-bottomSpace)/2
+ if(one||mode==='power'){
+ let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity
+ for(let id=0;id<scene.length;id++)if(mask[id])for(let t of scene[id])for(let j=0;j<3;j++){
+ let [x,y,z]=t[j];z+=id===12&&!one?expl*(-67+129*Math.max(0,Math.min(1,(z+13.2)/25))):(parts[id].d-offset)*expl
+ let px=x*A+z*B,py=y*C-(z*A-x*B)*D
+ x0=Math.min(x0,px);x1=Math.max(x1,px);y0=Math.min(y0,py);y1=Math.max(y1,py)
+ }
+ sc=Math.min(avail*.84/Math.max(1,y1-y0),w*.76/Math.max(1,x1-x0))*zoom
+ mx=w/2-(x0+x1)*sc/2;my+=(y0+y1)*sc/2
+ }
+ let shift=0,loom=false
+ function project([x,y,z]){z+=loom?expl*(-67+129*Math.max(0,Math.min(1,(z+13.2)/25))):shift;let k=z*A-x*B;return [mx+sc*(x*A+z*B),my-sc*(y*C-k*D),y*D+k*C]}
+ for(let id=0;id<scene.length;id++){
+ if(!mask[id]||id===11&&!mask[0]&&!one)continue
+ loom=id===12&&!one;shift=(parts[id].d-offset)*expl
+ for(let [a,b,c,col,nx,ny,nz] of scene[id]){
+ let k=nz*A-nx*B,Z=ny*D+k*C;if(Z<=0)continue
+ let X=nx*A+nz*B,Y=ny*C-k*D,dot=-.43*X+.72*Y+.54*Z
+ let metal=col===0xbdcbd1||col===0xbac7cf||col===0x8c9ba2||col===0xc4cdd3||col===0xf4c066
+ let plastic=id<2||id===2
+ let rr=2*Z*X,ss=2*Z*Y,tt=2*Z*Z-1
+ let f=.64+.41*Math.max(0,dot)+.09*Z+.12*Y+(sel===id?.14:0)
+ let gl=48*Math.pow(Math.max(0,-.23*X+.39*Y+.89*Z),22)
+ if(metal){
+ let soft=(x,r)=>Math.exp(-x*x/(r*r))
+ f=.53+.16*ss+.09*tt+.26*soft(ss-.33,.37)+.47*soft(rr+.7,.19)+.32*soft(rr-.55,.15)-.26*soft(ss+.32,.14)
+ gl=90*soft(ss-.72,.1)+70*soft(rr+.86,.075)+25*(1-Z)**3
+ }else{
+ f=.58+.46*Math.max(0,dot)+.11*Y+.07*Z
+ gl=(plastic?22:52)*Math.pow(Math.max(0,-.23*X+.39*Y+.89*Z),plastic?9:32)+16*(1-Z)**4
+ }
+ let R=(col>>16)*f+gl,G=((col>>8)&255)*f+gl,Hc=(col&255)*f+gl
+ if(sel===id&&!one){R*=.88;G+=18;Hc+=6}
+ let [ax,ay,az]=project(a),[bx,by,bz]=project(b),[cx,cy,cz]=project(c)
+ let x0=Math.max(0,Math.ceil(Math.min(ax,bx,cx))),x1=Math.min(w-1,Math.floor(Math.max(ax,bx,cx))),y0=Math.max(0,Math.ceil(Math.min(ay,by,cy))),y1=Math.min(h-1,Math.floor(Math.max(ay,by,cy)))
+ let den=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);if(Math.abs(den)<1e-9)continue
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+ let u=((by-cy)*(x-cx)+(cx-bx)*(y-cy))/den
+ if(u<-.00001)continue
+ let v=((cy-ay)*(x-cx)+(ax-cx)*(y-cy))/den
+ if(v<-.00001||u+v>1.00001)continue
+ let z=u*az+v*bz+(1-u-v)*cz,i=y*w+x
+ if(z<depth[i])continue
+ depth[i]=z;ids[i]=id;let j=i*4;let px=u*a[0]+v*b[0]+(1-u-v)*c[0],py=u*a[1]+v*b[1]+(1-u-v)*c[1],pz=u*a[2]+v*b[2]+(1-u-v)*c[2]
+ let q=((Math.imul((px*25+py*57)|0,73856093)^Math.imul((py*34+pz*41)|0,19349663))>>>4)&255
+ let grain=(q/255-.5)*(plastic?10:metal?8:4)
+ let l=px*.043+py*.016+pz*.023
+ if(!down&&metal){grain+=25*Math.sin(l*2)+49*Math.exp(-((l-.42)**2)*18)-27*Math.exp(-((l+.2)**2)*34)+3*Math.sin(31*py+9.7*pz)}
+ if(plastic)grain+=Math.sin(pz*17+px*.36+py*.51)*2+4*Math.sin(l)
+ pixels[j]=R+grain;pixels[j+1]=G+grain;pixels[j+2]=Hc+grain;pixels[j+3]=255
+ }
+ }}
+ for(let i=w+1;i<w*h-w-1;i++)if(ids[i]>=0){
+ let e=Math.max(depth[i+1],depth[i-1],depth[i+w],depth[i-w])-depth[i]
+ let edge=ids[i+1]!=ids[i]||ids[i+w]!=ids[i]||ids[i-1]!=ids[i]||ids[i-w]!=ids[i]
+ let ao=0;if(!down)for(let h1 of [2,5,10,17])for(let off of [h1,-h1,w*h1,-w*h1,w*h1+h1,-w*h1-h1]){let dz=depth[i+off]-depth[i];if(dz>h1/sc*.8&&dz<18)ao+=.021*(1-dz/18)}let shade=(edge ? .88 : e>1.5 ? .83 : 1)*(1-ao)
+ if(shade<1){let j=4*i;for(let k=0;k<3;k++)pixels[j+k]*=shade;if(edge&&ids[i]===sel){pixels[j]=29;pixels[j+1]=192;pixels[j+2]=154}}
+ }
+ if(!down)for(let i=w*14;i<w*h;i++)if(ids[i]<0){
+ let a=0;for(let n=1;n<=12;n++)if(ids[i-w*n-Math.floor(n*.7)]>=0)a+=(13-n)*.55
+ if(a){pixels[4*i]=18;pixels[4*i+1]=34;pixels[4*i+2]=39;pixels[4*i+3]=a}
+ }
+ ctx.putImageData(img,0,0)
+ if(showMM){
+ ctx.font='bold '+13*ratio+'px Consolas';ctx.textAlign='center';ctx.fillStyle=ctx.strokeStyle='#136a63';ctx.lineWidth=ratio
+ let side=Math.abs(B)>.8,L=side?48:66
+ function dim(x,y,l,txt,rot){ctx.save();ctx.translate(x,y);ctx.rotate(rot);ctx.beginPath();for(let t of [-1,1]){ctx.moveTo(t*24*ratio,0);ctx.lineTo(t*l/2,0);ctx.lineTo(t*l/2,5*ratio);ctx.lineTo(t*l/2,-5*ratio)}ctx.stroke();ctx.fillText(txt,0,4*ratio);ctx.restore()}
+ dim(mx+(side?-2:0)*sc,my-45*sc,L*sc,L+' mm',0);dim(mx+(L/2+9)*sc,my,74*sc,'74 mm',-Math.PI/2)
+ }}
+function render(){if(!scheduled){scheduled=true;requestAnimationFrame(draw)}}
+const thumbs=/*THUMBS*/[]
+const icons={
+ assembly:'M12 2 2 7l10 5 10-5-10-5ZM2 12l10 5 10-5M2 17l10 5 10-5',
+ power:'M15 6H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2M22 10v4M11 9l-2 3h3l-2 3',
+ measure:'M3 15 15 3l6 6L9 21l-6-6Zm4-4 2 2m1-5 2 2m1-5 2 2',
+ diagram:'M3 4h6v5H3zm12 11h6v5h-6zM6 9v8h9M9 6h9v9',
+ snap:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+ plus:'M12 5v14M5 12h14', minus:'M5 12h14', undo:'M9 5 3 11l6 6M3 11h11q7 0 7 8',
+ reset:'M4 10a8 8 0 1 1 1 7M4 4v6h6',dismiss:'M6 6l12 12M6 18 18 6',
+ eye:'M2 12S6 5 12 5s10 7 10 7-4 7-10 7S2 12 2 12ZM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+ off:'M3 3l18 18M10 5.2Q17 4 22 12l-2.5 3.5M6 6.9 2 12q6 10 15 6M9.2 9.5a3 3 0 0 0 4.3 4.3',
+ closeV:'M3 12h7m-4-4 4 4-4 4m15-4h-7m4-4-4 4 4 4',
+ openV:'M10 12H3m4-4-4 4 4 4m7-4h7m-4-4 4 4-4 4'
+}
+const icon=k=>'<svg class="ic" aria-hidden="true" viewBox="0 0 24 24"><path d="'+icons[k]+'"/></svg>'
+for(let id of Object.keys(icons).filter(id=>!['eye','off'].includes(id)).concat('exitD')){
+ let b=$(id);if(b.title)b.setAttribute('aria-label',b.title)
+ b.innerHTML=icon(id==='exitD'?'dismiss':id)+(b.innerHTML||'')
+}
+let mode='assembly',historyStack=[],restoreState=null,detail=false
+const snapState=()=>({mask:mask.slice(),yaw,pitch,zoom,expl,mode,sel,showMM,detail})
+function loadState(s){anim++;({yaw,pitch,zoom,expl,mode,sel,showMM,detail}=s);mask=s.mask.slice()}
+function remember(){historyStack.push({...snapState(),restoreState});if(historyStack.length>40)historyStack.shift()}
+function normal(){if(restoreState)loadState(restoreState);restoreState=null;mode='assembly';showMM=false}
+function special(m){remember();normal();restoreState=snapState();mode=m;anim++;detail=false;sel=-1}
+$('list').innerHTML=parts.map((p,i)=>'<button type="button" id="row'+i+'" class="row" data-i="'+i+'"><small>'+String(i+1).padStart(2,'0')+'</small><img alt="" src="'+thumbs[i]+'"><span class="grow">'+p.name+'</span><span id="state'+i+'" style="display:flex"></span></button>').join('')
+function progress(){
+ let n=Math.round(expl*100)
+ $('percent').textContent=n+'%';$('range').value=n
+ $('closeV').classList.toggle('on',n===0);$('openV').classList.toggle('on',n===100)
+}
+function ui(){
+ progress()
+ let p=parts[sel],n=mask.filter(Boolean).length
+ $('empty').hidden=n!==0; $('details').hidden=!(p&&detail)
+ if(p){$('title').textContent=p.name;$('spec').textContent=p.spec;$('desc').textContent=p.note}
+ $('solo').hidden=mode==='solo';$('all').hidden=mode==='assembly'
+ $('count').textContent=n+' / '+parts.length
+ $('count').setAttribute('aria-label','已装载 '+n+' 个部件，共 '+parts.length+' 个')
+ $('undo').disabled=!historyStack.length
+ $('show').disabled=n===parts.length&&mode==='assembly'
+ for(let i=0;i<parts.length;i++){
+ let b=$('row'+i);b.classList.toggle('active',sel===i);b.classList.toggle('off',!mask[i])
+ b.setAttribute('aria-pressed',String(mask[i]));b.setAttribute('aria-label',parts[i].name+(mask[i]?'，已装载':'，已拆下'))
+ b.title=mask[i]?'点击拆下':'点击装回'
+ let flag=$('state'+i),kind=mask[i]?'eye':'off'
+ if(flag.dataset.kind!==kind){flag.innerHTML=icon(kind);flag.dataset.kind=kind}
+ }
+ for(let id of ['assembly','power','measure']){let active=mode===id||id==='assembly'&&mode==='solo';$(id).classList.toggle('on',active);$(id).setAttribute('aria-pressed',String(active))}
+ for(let [id,y,a] of [['iso',-1.02,.31],['frontV',0,0],['sideV',-Math.PI/2,0],['backV',Math.PI,0]])$(id).classList.toggle('on',yaw===y&&pitch===a)
+ $('hero').textContent=mode==='power'?'电池走线':mode==='measure'?'壳体尺寸':mode==='solo'?'单件查看':'便携式指力计'
+ $('sub').textContent=mode==='power'?'JST-PH 2P　→　XIAO 背面 BAT±':mode==='measure'?'切换正面与侧面查看宽、高、厚':mode==='solo'?'点击「结构探索」返回原装配':'66 × 74 × 48 mm　 ·　 壳体设计尺寸'
+ render()
+}
+function toggle(i){
+ remember();anim++
+ if(mode!=='assembly'){mode='assembly';showMM=false;restoreState=null;zoom=1}
+ mask[i]=!mask[i];if(i===0)mask[11]=mask[0];if(i===11&&mask[i])mask[0]=true
+ sel=i;detail=false;ui()
+}
+$('list').onclick=e=>{let b=e.target.closest('button[data-i]');if(b)toggle(+b.dataset.i)}
+$('undo').onclick=()=>{if(!historyStack.length)return;let s=historyStack.pop();restoreState=s.restoreState;loadState(s);ui()}
+$('dismiss').onclick=()=>{sel=-1;detail=false;ui()}
+$('solo').onclick=()=>{let i=sel;if(i<0)return;special('solo');sel=i;detail=true;mask=parts.map((_,j)=>j===i);expl=0;yaw=-.55;pitch=.24;zoom=1;ui()}
+$('all').onclick=$('assembly').onclick=()=>{if(mode!=='assembly'){remember();normal()}sel=-1;detail=false;ui()}
+$('restore').onclick=$('show').onclick=()=>{remember();normal();mask.fill(true);sel=-1;detail=false;ui()}
+function view(y,p){if(showMM&&y!==0&&y!==-Math.PI/2)normal();yaw=y;pitch=p;zoom=1;ui()}
+$('iso').onclick=()=>view(-1.02,.31);$('frontV').onclick=()=>view(0,0);$('sideV').onclick=()=>view(-Math.PI/2,0);$('backV').onclick=()=>view(Math.PI,0)
+$('reset').onclick=()=>{remember();anim++;normal();expl=.9;mask.fill(true);detail=false;sel=-1;view(-1.02,.31)}
+$('measure').onclick=()=>{if(mode==='measure'){view(yaw===0?-Math.PI/2:0,0);return}special('measure');expl=0;mask.fill(true);mask[5]=false;showMM=true;view(0,0)}
+function leaveMeasure(){if(showMM){normal();yaw=-1.02;pitch=.31}}
+function slide(v){leaveMeasure();let i=++anim,a=expl,t=performance.now();function step(now){if(i!==anim)return;let k=window.matchMedia('(prefers-reduced-motion: reduce)').matches?1:Math.min(1,(now-t)/430);expl=a+(v-a)*k*k*(3-2*k);progress();render();if(k<1)requestAnimationFrame(step);else ui()}requestAnimationFrame(step)}
+$('openV').onclick=()=>slide(1);$('closeV').onclick=()=>slide(0)
+$('range').oninput=e=>{let n=e.target.value/100;anim++;leaveMeasure();expl=n;ui()}
+function magnify(f){zoom=Math.max(.5,Math.min(5,zoom*f));render()}
+$('plus').onclick=()=>magnify(1.2);$('minus').onclick=()=>magnify(1/1.2)
+cv.onwheel=e=>{e.preventDefault();magnify(Math.exp(-e.deltaY*.001))}
+let down
+cv.onpointerdown=e=>{if(!e.isPrimary)return;cv.setPointerCapture(e.pointerId);down=[e.clientX,e.clientY,yaw,pitch]}
+cv.onpointermove=e=>{if(!down||!e.isPrimary)return;let [x,y,a,b]=down;if(Math.hypot(e.clientX-x,e.clientY-y)<4)return;if(showMM){let visible=restoreState.mask.slice();normal();mask=visible}yaw=a+(e.clientX-x)*.009;pitch=Math.max(-1.55,Math.min(1.55,b+(e.clientY-y)*.009));render()}
+cv.onpointercancel=()=>{down=null;ui()}
+cv.onpointerup=e=>{if(!e.isPrimary)return;if(down&&ids&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<4){sel=ids[Math.floor(e.offsetY*h/cv.clientHeight)*w+Math.floor(e.offsetX*w/cv.clientWidth)]??-1;detail=sel>=0}down=null;ui()}
+$('snap').onclick=()=>{draw();let a=document.createElement('a');a.href=cv.toDataURL();a.download='CrimpQuest-05.png';a.click()}
+$('power').onclick=()=>{if(mode==='power'){normal();ui();return}special('power');mask=parts.map((_,i)=>[3,7,12].includes(i));expl=.48;yaw=-2.14;pitch=-.25;zoom=1;ui()}
+$('diagram').onclick=()=>$('schem').showModal()
+$('exitD').onclick=()=>$('schem').close()
+new ResizeObserver(render).observe(cv);ui()
+</script></body></html>

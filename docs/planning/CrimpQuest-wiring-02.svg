@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="960" viewBox="0 0 1600 960" role="img">
+<title>CrimpQuest · 焊点核对图</title>
+<g font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, Arial, sans-serif">
+<rect x="0" y="0" width="1600" height="960" rx="0" fill="#f3f6f9" stroke="none" stroke-width="2"/>
+<rect x="0" y="0" width="1600" height="126" rx="0" fill="#132e43" stroke="none" stroke-width="2"/>
+<text x="48" y="44" font-size="18" font-weight="700" fill="#88dbcf" text-anchor="start">CRIMPQUEST    /    HARDWARE     +     C3</text>
+<text x="48" y="96" font-size="36" font-weight="700" fill="#fff" text-anchor="start">把连线拆成可以逐个检查的焊点</text>
+<text x="1548" y="54" font-size="24" font-weight="700" fill="#fff" text-anchor="end">02    /    02</text>
+<text x="1548" y="94" font-size="20" font-weight="400" fill="#cbdce6" text-anchor="end">功能示意   ·   不按比例   ·   焊盘位置以实板为准</text>
+<text x="48" y="175" font-size="23" font-weight="400" fill="#486074" text-anchor="start">红色和深蓝色各有一个分支。每个白框只画一组相连的焊点，不代表洞洞板的实际孔位。</text>
+<rect x="36" y="195" width="1528" height="118" rx="16" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="65" y="243" font-size="24" font-weight="700" fill="#c63542" text-anchor="start">供电</text>
+<text x="65" y="278" font-size="18" font-weight="400" fill="#486074" text-anchor="start">三点相连</text>
+<rect x="257" y="222" width="290" height="64" rx="9" fill="#f3f6f9" stroke="none" stroke-width="2"/>
+<text x="402" y="262" font-size="23" font-weight="600" fill="#c63542" text-anchor="middle">XIAO   3V3</text>
+<rect x="715" y="222" width="290" height="64" rx="9" fill="#f3f6f9" stroke="none" stroke-width="2"/>
+<text x="860" y="262" font-size="23" font-weight="600" fill="#c63542" text-anchor="middle">CS1237   VCC</text>
+<rect x="1173" y="222" width="290" height="64" rx="9" fill="#f3f6f9" stroke="none" stroke-width="2"/>
+<text x="1318" y="262" font-size="23" font-weight="600" fill="#c63542" text-anchor="middle">传感器   红 E+</text>
+<path d="M547 254h168" fill="none" stroke="#c63542" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="547" cy="254" r="8" fill="#c63542" stroke="white" stroke-width="2"/>
+<circle cx="715" cy="254" r="8" fill="#c63542" stroke="white" stroke-width="2"/>
+<path d="M1005 254h168" fill="none" stroke="#c63542" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="1005" cy="254" r="8" fill="#c63542" stroke="white" stroke-width="2"/>
+<circle cx="1173" cy="254" r="8" fill="#c63542" stroke="white" stroke-width="2"/>
+<rect x="36" y="327" width="1528" height="118" rx="16" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="65" y="375" font-size="24" font-weight="700" fill="#132e43" text-anchor="start">公共地</text>
+<text x="65" y="410" font-size="18" font-weight="400" fill="#486074" text-anchor="start">三点相连</text>
+<rect x="257" y="354" width="290" height="64" rx="9" fill="#f3f6f9" stroke="none" stroke-width="2"/>
+<text x="402" y="394" font-size="23" font-weight="600" fill="#132e43" text-anchor="middle">XIAO   GND</text>
+<rect x="715" y="354" width="290" height="64" rx="9" fill="#f3f6f9" stroke="none" stroke-width="2"/>
+<text x="860" y="394" font-size="23" font-weight="600" fill="#132e43" text-anchor="middle">CS1237   GND</text>
+<rect x="1173" y="354" width="290" height="64" rx="9" fill="#f3f6f9" stroke="none" stroke-width="2"/>
+<text x="1318" y="394" font-size="23" font-weight="600" fill="#132e43" text-anchor="middle">传感器   黑 E−</text>
+<path d="M547 386h168" fill="none" stroke="#132e43" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="547" cy="386" r="8" fill="#132e43" stroke="white" stroke-width="2"/>
+<circle cx="715" cy="386" r="8" fill="#132e43" stroke="white" stroke-width="2"/>
+<path d="M1005 386h168" fill="none" stroke="#132e43" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="1005" cy="386" r="8" fill="#132e43" stroke="white" stroke-width="2"/>
+<circle cx="1173" cy="386" r="8" fill="#132e43" stroke="white" stroke-width="2"/>
+<rect x="36" y="463" width="756" height="78" rx="16" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="58" y="510" font-size="21" font-weight="700" fill="#215db1" text-anchor="start">时钟</text>
+<text x="152" y="510" font-size="21" font-weight="400" fill="#132e43" text-anchor="start">XIAO   D2 / GPIO4</text>
+<path d="M391 502h118" fill="none" stroke="#215db1" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="391" cy="502" r="8" fill="#215db1" stroke="white" stroke-width="2"/>
+<circle cx="509" cy="502" r="8" fill="#215db1" stroke="white" stroke-width="2"/>
+<text x="531" y="510" font-size="21" font-weight="400" fill="#132e43" text-anchor="start">CS1237   SCLK</text>
+<rect x="808" y="463" width="756" height="78" rx="16" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="830" y="510" font-size="21" font-weight="700" fill="#7144ad" text-anchor="start">数据</text>
+<text x="924" y="510" font-size="21" font-weight="400" fill="#132e43" text-anchor="start">XIAO   D3 / GPIO5</text>
+<path d="M1163 502h118" fill="none" stroke="#7144ad" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="1163" cy="502" r="8" fill="#7144ad" stroke="white" stroke-width="2"/>
+<circle cx="1281" cy="502" r="8" fill="#7144ad" stroke="white" stroke-width="2"/>
+<text x="1303" y="510" font-size="21" font-weight="400" fill="#132e43" text-anchor="start">CS1237   DOUT</text>
+<rect x="36" y="555" width="756" height="78" rx="16" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="58" y="602" font-size="21" font-weight="700" fill="#486074" text-anchor="start">正信号</text>
+<text x="152" y="602" font-size="21" font-weight="400" fill="#132e43" text-anchor="start">传感器   白 S+</text>
+<path d="M391 594h118" fill="none" stroke="#486074" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="391" cy="594" r="8" fill="#486074" stroke="white" stroke-width="2"/>
+<circle cx="509" cy="594" r="8" fill="#486074" stroke="white" stroke-width="2"/>
+<text x="531" y="602" font-size="21" font-weight="400" fill="#132e43" text-anchor="start">CS1237   AIN+</text>
+<rect x="808" y="555" width="756" height="78" rx="16" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="830" y="602" font-size="21" font-weight="700" fill="#10754d" text-anchor="start">负信号</text>
+<text x="924" y="602" font-size="21" font-weight="400" fill="#132e43" text-anchor="start">传感器   绿 S−</text>
+<path d="M1163 594h118" fill="none" stroke="#10754d" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="1163" cy="594" r="8" fill="#10754d" stroke="white" stroke-width="2"/>
+<circle cx="1281" cy="594" r="8" fill="#10754d" stroke="white" stroke-width="2"/>
+<text x="1303" y="602" font-size="21" font-weight="400" fill="#132e43" text-anchor="start">CS1237   AIN−</text>
+<rect x="36" y="647" width="756" height="78" rx="16" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="58" y="694" font-size="21" font-weight="700" fill="#c63542" text-anchor="start">电池正</text>
+<text x="152" y="694" font-size="21" font-weight="400" fill="#132e43" text-anchor="start">线束   正极</text>
+<path d="M391 686h118" fill="none" stroke="#c63542" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="391" cy="686" r="8" fill="#c63542" stroke="white" stroke-width="2"/>
+<circle cx="509" cy="686" r="8" fill="#c63542" stroke="white" stroke-width="2"/>
+<text x="531" y="694" font-size="21" font-weight="400" fill="#132e43" text-anchor="start">XIAO   BAT+</text>
+<rect x="808" y="647" width="756" height="78" rx="16" fill="#fff" stroke="none" stroke-width="2"/>
+<text x="830" y="694" font-size="21" font-weight="700" fill="#132e43" text-anchor="start">电池负</text>
+<text x="924" y="694" font-size="21" font-weight="400" fill="#132e43" text-anchor="start">线束   负极</text>
+<path d="M1163 686h118" fill="none" stroke="#132e43" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="1163" cy="686" r="8" fill="#132e43" stroke="white" stroke-width="2"/>
+<circle cx="1281" cy="686" r="8" fill="#132e43" stroke="white" stroke-width="2"/>
+<text x="1303" y="694" font-size="21" font-weight="400" fill="#132e43" text-anchor="start">XIAO   BAT−</text>
+<rect x="36" y="751" width="1528" height="140" rx="16" fill="#e1f0ec" stroke="none" stroke-width="2"/>
+<text x="60" y="790" font-size="24" font-weight="700" fill="#006d67" text-anchor="start">焊接与复核顺序</text>
+<text x="60" y="832" font-size="21" font-weight="400" fill="#132e43" text-anchor="start">①  断开 USB 和电池。先固定模块与线缆外皮，按上图做两组分支，再做六组点对点连接。</text>
+<text x="60" y="868" font-size="21" font-weight="400" fill="#132e43" text-anchor="start">②  对照实板丝印查通断、短路和插头极性。先用 USB 单独测试，确认采集正常后再断电接电池。</text>
+<text x="40" y="932" font-size="18" font-weight="400" fill="#486074" text-anchor="start">仅适用于本项目外部 2.5 V 基准版 CS1237   /   不含独立开关、电量检测或 PCB 走线</text>
+<text x="1552" y="932" font-size="18" font-weight="400" fill="#486074" text-anchor="end">CrimpQuest    ·    接线评审稿</text>
+</g>
+</svg>
+
