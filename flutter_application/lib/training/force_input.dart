@@ -71,6 +71,7 @@ class DynoInput extends ChangeNotifier implements ForceInput {
   @override
   bool selected = false, connected = false, scanning = false;
   bool stable = false;
+  bool _taring = false;
   final _window = <ForcePoint>[];
   @override
   double? force;
@@ -116,10 +117,10 @@ class DynoInput extends ChangeNotifier implements ForceInput {
           final us = packet.last.$1;
           if (us - _lastUpdate >= 100000 || _lastUpdate == 0) {
             _lastUpdate = us;
-            stable =
-                us - _window.first.$1 >= 800000 &&
-                _window.every((v) => v.$2.abs() <= 2);
-            status = ready ? '空载稳定' : '请卸力，等待稳定';
+            final enough = us - _window.first.$1 >= 800000;
+            stable = enough && _window.every((v) => v.$2.abs() <= 2);
+            if (enough) _taring = false;
+            if (!_taring) status = ready ? '空载稳定' : '请卸力，等待稳定';
             notifyListeners();
           }
         } on FormatException catch (e) {
@@ -131,6 +132,7 @@ class DynoInput extends ChangeNotifier implements ForceInput {
   void _reset() {
     _timeout?.cancel();
     connected = stable = scanning = false;
+    _taring = false;
     _lastUpdate = 0;
     name = '';
     force = null;
@@ -160,7 +162,9 @@ class DynoInput extends ChangeNotifier implements ForceInput {
 
   @override
   Future<void> connect(String key) async {
-    name = devices[key]!;
+    final selectedName = devices[key];
+    if (!scanning || selectedName == null) return;
+    name = selectedName;
     scanning = false;
     status = '正在连接';
     _watch(12);
@@ -172,6 +176,7 @@ class DynoInput extends ChangeNotifier implements ForceInput {
   Future<void> tare() async {
     if (!connected) return;
     stable = false;
+    _taring = true;
     _window.clear();
     status = '正在去皮，请保持空载';
     notifyListeners();

@@ -1,7 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/foundation.dart'
+    show compute, defaultTargetPlatform, TargetPlatform;
 
 import 'training/session_report.dart';
 import 'training/force_csv.dart';
@@ -1441,7 +1442,7 @@ class _TrainingPageState extends State<TrainingPage>
                       ),
               ),
               if (manual && active && !paused)
-                _ManualForceBar(manualN, (n) => setState(() => manualN = n)),
+                ManualForceBar(manualN, (n) => setState(() => manualN = n)),
               if (!loadingBest &&
                   demo == null &&
                   s == null &&

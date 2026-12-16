@@ -193,7 +193,7 @@ class _WarmupPageState extends State<_WarmupPage> with WidgetsBindingObserver {
             ),
             const SizedBox(height: 16),
             if (manual && !done && paused == null)
-              _ManualForceBar(manualN, (n) => setState(() => manualN = n)),
+              ManualForceBar(manualN, (n) => setState(() => manualN = n)),
             if (next != null)
               Text(
                 '下一步 · ${next.hand} ${switch (next.phase) {

@@ -3,30 +3,40 @@ part of 'training_app.dart';
 // Session-only test mode. Never substitute simulated readings for BLE.
 final _manualEnabled = ValueNotifier<bool>(false);
 
-class _ManualForceBar extends StatefulWidget {
-  const _ManualForceBar(this.value, this.changed);
+class ManualForceBar extends StatefulWidget {
+  const ManualForceBar(this.value, this.changed, {super.key});
   final double value;
   final ValueChanged<double> changed;
   @override
-  State<_ManualForceBar> createState() => _ManualForceBarState();
+  State<ManualForceBar> createState() => _ManualForceBarState();
 }
 
-class _ManualForceBarState extends State<_ManualForceBar> {
+class _ManualForceBarState extends State<ManualForceBar> {
   static final events = const EventChannel('crimpquest/volume')
       .receiveBroadcastStream();
   StreamSubscription<dynamic>? subscription;
-  late double current = widget.value;
+  double get bounded => widget.value.isNaN ? 0 : widget.value.clamp(0.0, 500.0);
+  // Volume events can arrive several times before the next parent rebuild.
+  late double current = bounded;
+
+  @override
+  void didUpdateWidget(ManualForceBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    current = bounded;
+  }
+
   bool unavailable = false;
 
   @override
   void initState() {
     super.initState();
-    if (!Platform.isIOS) return;
+    if (defaultTargetPlatform != TargetPlatform.iOS) return;
     subscription = events.listen(
       (direction) {
         if (!mounted ||
             ModalRoute.of(context)?.isCurrent != true ||
-            WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+            WidgetsBinding.instance.lifecycleState !=
+                AppLifecycleState.resumed) {
           return;
         }
         if (direction is int) change(current + direction * 25);
@@ -60,7 +70,7 @@ class _ManualForceBarState extends State<_ManualForceBar> {
             SizedBox(
               width: 62,
               child: Text(
-                '${widget.value.round()} N',
+                '${bounded.round()} N',
                 style: const TextStyle(
                   color: teal,
                   fontWeight: FontWeight.w600,
@@ -69,7 +79,7 @@ class _ManualForceBarState extends State<_ManualForceBar> {
             ),
             Expanded(
               child: CupertinoSlider(
-                value: widget.value,
+                value: bounded,
                 max: 500,
                 onChanged: change,
               ),
