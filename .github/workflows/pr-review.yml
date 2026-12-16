@@ -1,0 +1,39 @@
+name: PR Review & Checks
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: pr-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Grip Fishing Core Tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run core unit tests
+        working-directory: web/grip-fishing
+        run: node --test tests/core.test.mjs
+
+  ai-review:
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: TekhneC/ai-pr-reviewer/.github/workflows/pr-review.yml@main
+    with:
+      model: gemini-4-hydrogen # Free Tier; 开启 Paid Tier 后可改用 gemini-4-neon
+      thinking_level: high
+      custom_rules: |
+        - 检查文档与治理决策（governance/、README.md、PROJECT_STATE.md）的相对链接是否失效。
+        - 检查是否误提交大体积构建产物（如打包后的单文件 HTML、视频或 node_modules）。
+        - 涉及蓝牙（BLE）数据包解析或回放逻辑时，重点核查多样本时间戳单调性、缺口处理与状态切换边界。
+    secrets:
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
