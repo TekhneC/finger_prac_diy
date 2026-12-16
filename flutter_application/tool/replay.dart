@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_application/training/interval_protocol.dart';
 import 'package:flutter_application/training/session_report.dart';
 import 'package:flutter_application/training/force_csv.dart';
+import 'package:flutter_application/training/flow.dart';
 
 Fields fixtureReport(Fields data) {
   final id = data['id'];
@@ -38,7 +39,12 @@ void main() {
   final cases = jsonDecode(
     File('../shared/replays/sessions.json').readAsStringSync(),
   );
-  stdout.writeln(
-    jsonEncode({for (final c in cases) c['name']: fixtureReport(c)}),
+  final reports = {for (final c in cases) c['name']: fixtureReport(c)};
+  final flows = jsonDecode(
+    File('../shared/replays/flows.json').readAsStringSync(),
   );
+  for (final f in flows) {
+    reports[f['name']] = trainingFlow(reports[f['session']]!, f);
+  }
+  stdout.writeln(jsonEncode(reports));
 }

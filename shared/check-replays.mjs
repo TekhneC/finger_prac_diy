@@ -14,7 +14,10 @@ try {
   execFileSync(process.execPath,['--test','tests/core.test.mjs','tests/session.test.mjs'],{
     cwd:join(root,'web/grip-fishing'),stdio:'inherit',env:{...process.env,CQ_DART_REPORTS:reports}
   });
-  console.log('Matched complete Dart and JS reports:',Object.keys(JSON.parse(data)).length);
+  const results=Object.values(JSON.parse(data));
+  for(const schema of ['cq.report/1','cq.flow/1']){
+    console.log('Matched Dart and JS',schema,results.filter(r=>r.schema===schema).length);
+  }
 } finally {
   rmSync(tmp,{recursive:true,force:true});
 }

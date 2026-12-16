@@ -27,6 +27,10 @@ import 'training/demo.dart';
 import 'training/force_input.dart';
 import 'training/device_session.dart';
 import 'training/light.dart';
+import 'training/warmup.dart';
+import 'training/flow.dart';
+part 'warmup_page.dart';
+part 'stretch_page.dart';
 part 'catalog.dart';
 part 'device_page.dart';
 part 'visuals.dart';
@@ -534,7 +538,7 @@ class _TrainingPageState extends State<TrainingPage>
   }
 
   final baseline = TextEditingController(text: '300');
-  final clock = Stopwatch();
+  final clock = WidgetsBinding.instance.samplingClock.stopwatch();
   Timer? ticker;
   IntervalSession? session;
   bool paused = false, saving = false;
@@ -633,7 +637,7 @@ class _TrainingPageState extends State<TrainingPage>
             ],
           ),
         );
-        if (confirmed != true || !mounted) return;
+        if (confirmed != true || !mounted || !active) return;
         finishCurrent();
         if (!await persist()) return;
       }
@@ -692,7 +696,7 @@ class _TrainingPageState extends State<TrainingPage>
           ],
         ),
       );
-      if (!mounted || exit != true) return;
+      if (!mounted || exit != true || !active) return;
       finishCurrent();
       if (await persist() &&
           mounted &&
@@ -714,6 +718,33 @@ class _TrainingPageState extends State<TrainingPage>
         ..result = live
             ? '实时测力 · ${(demo!.n / 10).toStringAsFixed(1)} 秒 · 末次 ${demo!.force.round()} N'
             : '提前结束 · 已完成 ${demo!.pulls.length} 次';
+    }
+  }
+
+  WarmupPlan get warmupPlan {
+    final short = widget.project == Project.short;
+    return WarmupPlan({
+      for (final side in participating)
+        side: short
+            ? marks[side]?.eligibleWeek?.force
+            : rules.band(baselineFor(side)!).target,
+    }, short: short);
+  }
+
+  Future<void> openWarmup() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final plan = warmupPlan;
+    final start = await Navigator.of(context).push<bool>(
+      CupertinoPageRoute<bool>(
+        builder: (_) =>
+            _WarmupPage(plan, hardware ? input : null, '$edge mm · $grip'),
+      ),
+    );
+    if (!mounted || start != true || (hardware && !input.ready)) return;
+    if (plan.short) {
+      runDemo();
+    } else if (validMax) {
+      begin();
     }
   }
 
@@ -891,6 +922,25 @@ class _TrainingPageState extends State<TrainingPage>
       var message = hardware
           ? '${interruption == null ? "" : "$interruption · "}实测记录已保存到本机'
           : '演示记录已保存到本机';
+      // A voluntary stop also produces a training report. Tests have none.
+      final seconds = stretchSeconds(interrupted: interruption != null);
+      if (mounted &&
+          report != null &&
+          seconds > 0 &&
+          ModalRoute.isCurrentOf(context) == true) {
+        setState(() => saveMessage = message);
+        try {
+          await navigator.push<void>(
+            CupertinoPageRoute<void>(
+              builder: (_) => _StretchPage(seconds),
+              fullscreenDialog: true,
+            ),
+          );
+        } catch (_) {
+          message += ' · 拉伸计时未能启动';
+        }
+        if (!mounted) return true;
+      }
       try {
         if (mvc && demo!.trace.reduce(math.max) > 0) {
           final record = await TrainingLog.use(
@@ -1417,6 +1467,16 @@ class _TrainingPageState extends State<TrainingPage>
                     Project.f60,
                   ].contains(project))
                 ?fallbackNotice,
+              if (!loadingBest &&
+                  s == null &&
+                  demo == null &&
+                  (project == Project.short ||
+                      ((project == Project.f80 || project == Project.f60) &&
+                          validMax)))
+                link(
+                  '专项热身 · ${warmupPlan.durationLabel}',
+                  hardware && !input.ready ? null : openWarmup,
+                ),
               if (project != null &&
                   project != Project.live &&
                   !loadingBest &&
