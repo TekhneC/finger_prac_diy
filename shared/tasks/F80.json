@@ -1,0 +1,13 @@
+{
+  "schema": "cq.task/1",
+  "version": "0.1",
+  "id": "F80",
+  "first": "右手",
+  "dual": true,
+  "edgeMm": 20,
+  "grip": "四指半扣",
+  "mvcN": {
+    "右手": 300,
+    "左手": 250
+  }
+}

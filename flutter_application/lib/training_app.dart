@@ -1,4 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show compute;
+
+import 'training/session_report.dart';
+import 'training/force_csv.dart';
+
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -12,12 +19,14 @@ export 'storage.dart' show TrainingLog;
 import 'package:cupertino_ui/cupertino_ui.dart';
 
 import 'training/interval_task.dart';
+import 'training/interval_protocol.dart';
 
 import 'training/demo.dart';
 import 'training/light.dart';
 part 'catalog.dart';
 part 'visuals.dart';
 part 'data_page.dart';
+part 'replay_page.dart';
 
 const ink = Color(0xff102f2c);
 const mist = Color(0xfff2f5f3);
@@ -96,21 +105,26 @@ class _TrainingPageState extends State<TrainingPage>
   int get edge => conditions.edge;
   String get grip => conditions.grip;
   String hand = '右手';
-  double get intensity => widget.project == Project.f60 ? .6 : .8;
+  IntervalProtocol get rules =>
+      f80 ? IntervalProtocol.f80 : IntervalProtocol.f60;
   Demo? demo;
   bool get live => widget.project == Project.live;
   void refresh() => setState(() {});
   void changeHand(String v) => setState(() => hand = v);
   bool get invalidLight => [hand, if (lightDual) other].any(
-    (side) => forHand(side).text.trim().isNotEmpty && lightValue(side) == null,
+    (side) => forHand(side).text.trim().isNotEmpty && baselineFor(side) == null,
   );
   bool lightDual = true;
   void changeLightDual(bool value) => setState(() => lightDual = value);
-  double? lightValue(String side) {
+  double? baselineFor(String side) {
     final n = maximum(forHand(side));
     return n.isFinite && n > 0 ? n : null;
   }
 
+  Map<String, double> get shortBaselines => {
+    for (final side in ['右手', '左手'])
+      if (baselineFor(side) case final double n) side: n,
+  };
   void runDemo() => setState(startDemo);
   void togglePause() => setState(() {
     paused = !paused;
@@ -127,10 +141,11 @@ class _TrainingPageState extends State<TrainingPage>
       widget.project!.name,
       double.tryParse(baseline.text) ?? 0,
       hand,
+      shortMaxima: shortBaselines,
       plan: widget.project == Project.light
           ? LightPlan(hand, lightDual, {
               for (final side in [hand, if (lightDual) other])
-                if (lightValue(side) case final double n) side: n,
+                if (baselineFor(side) case final double n) side: n,
             })
           : null,
     );
@@ -138,6 +153,7 @@ class _TrainingPageState extends State<TrainingPage>
     id = DateTime.now().microsecondsSinceEpoch;
     paused = false;
     saveMessage = null;
+    latestReport = null;
     clock
       ..reset()
       ..start();
@@ -157,8 +173,8 @@ class _TrainingPageState extends State<TrainingPage>
     revision++;
   });
   Samples samples = Samples();
-  late int reps = intensity == .8 ? 12 : 24;
-  late int sets = intensity == .8 ? 3 : 2;
+  late int reps = rules.repetitions;
+  late int sets = rules.sets;
   String? settingsMessage;
   bool loadingBest = false;
   Map<String, double> best = {};
@@ -283,6 +299,7 @@ class _TrainingPageState extends State<TrainingPage>
   IntervalSession? session;
   bool paused = false, saving = false;
   String? saveMessage;
+  Fields? latestReport;
   int id = 0;
   double force = 0;
   final trace = <double>[];
@@ -293,7 +310,7 @@ class _TrainingPageState extends State<TrainingPage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (widget.project == Project.light) {
+    if (widget.project == Project.light || widget.project == Project.short) {
       rightMax.clear();
       leftMax.clear();
     }
@@ -440,6 +457,7 @@ class _TrainingPageState extends State<TrainingPage>
   void finishCurrent() {
     session?.finish(atMs: clock.elapsedMilliseconds);
     if (demo != null) {
+      demo!.light?.finish();
       demo!
         ..done = true
         ..result = live
@@ -458,10 +476,9 @@ class _TrainingPageState extends State<TrainingPage>
         edgeMm: edge,
         maximumN: maxN,
         otherMaximumN: both ? maximum(forHand(other)) : null,
-        intensity: intensity,
+        intensity: f80 ? .8 : .6,
         repetitions: reps,
         sets: sets,
-        setRestMs: intensity == .8 ? 480000 : 360000,
       ),
     );
     FocusManager.instance.primaryFocus?.unfocus();
@@ -471,6 +488,7 @@ class _TrainingPageState extends State<TrainingPage>
     trace.clear();
     paused = false;
     saveMessage = null;
+    latestReport = null;
     clock
       ..reset()
       ..start();
@@ -483,9 +501,9 @@ class _TrainingPageState extends State<TrainingPage>
     final s = session;
     if (s == null || !active || !clock.isRunning) return;
     final t = clock.elapsedMilliseconds;
-    final previous = s.hand;
+    final previous = s.phaseStart;
     s.advance(t);
-    if (s.hand != previous) trace.clear();
+    if (s.phaseStart != previous) trace.clear();
     if (!active) {
       unawaited(persist());
       return;
@@ -497,8 +515,52 @@ class _TrainingPageState extends State<TrainingPage>
     samples.add(t * 1000, force);
     s.sample(t, force);
     trace.add(force);
-    if (trace.length > 160) trace.removeAt(0);
+    if (trace.length >
+        (s.activeBand == null ? 160 : (s.duration / 100).ceil())) {
+      trace.removeAt(0);
+    }
     setState(() {});
+  }
+
+  Fields? buildReport(Uint8List bytes) {
+    final s = session;
+    final light = demo?.light;
+    final short = demo?.short;
+    if (s == null && short == null && light == null) return null;
+    final description = TrainingTask({
+      'schema': IntervalProtocol.catalog['schema'],
+      'version': IntervalProtocol.f80.version,
+      'id': s?.task.rules.id ?? (light != null ? 'light' : 'short'),
+      'first': s?.task.hand ?? light?.first ?? '右手',
+      'dual': s?.task.alternating ?? light?.dual ?? true,
+      'grip': light != null ? '四指半扣' : grip,
+      'edgeMm': edge,
+      if (s != null) ...{
+        'mvcN': {
+          s.task.hand: s.task.maximumN,
+          if (s.task.alternating) s.task.otherHand: s.task.otherMaximumN,
+        },
+        'sets': s.task.sets,
+        'repetitions': s.task.repetitions,
+      } else
+        'mvcN': light?.maxima ?? short!.maxima,
+    });
+    final events = <Fields>[
+      if (s != null) ...[
+        for (final row in s.pulls)
+          if (row['reason'] == '提前结束本组')
+            {
+              'type': 'endSet',
+              'atMs': (row['startMs'] as int) + (row['durationMs'] as int),
+            },
+        for (final at in s.skippedRests) {'type': 'skipRest', 'atMs': at},
+      ],
+    ]..sort((a, b) => (a['atMs'] as int).compareTo(b['atMs']));
+    return description.replay(
+      Samples.decode(bytes).map((p) => (p.$1 ~/ 1000, p.$2)),
+      actions: events,
+      stopMs: s?.now ?? demo!.n * 100,
+    );
   }
 
   Future<bool> persist() async {
@@ -511,7 +573,10 @@ class _TrainingPageState extends State<TrainingPage>
       final project = widget.project!;
       final mvc = project == Project.mvc && demo!.n == 60;
       final sessionId = id;
+      final bytes = samples.bytes();
+      final report = latestReport = buildReport(bytes);
       await TrainingLog.save({
+        'report': ?report,
         if (project == Project.mvc) 'mvcComplete': mvc,
         if (mvc) 'peakN': demo!.trace.reduce(math.max),
         'startedAt': DateTime.fromMicrosecondsSinceEpoch(id).toIso8601String(),
@@ -538,7 +603,7 @@ class _TrainingPageState extends State<TrainingPage>
         'pulls': s?.pulls ?? demo!.light?.records ?? demo!.pulls,
         'reason': s?.endReason ?? demo!.result,
         'elapsedMs': demo != null ? demo!.n * 100 : s!.now,
-        '_bytes': samples.bytes(),
+        '_bytes': bytes,
         'schema': 1,
         if (demo != null) 'samplePeriodMs': 100,
       }, id);
@@ -679,7 +744,7 @@ class _TrainingPageState extends State<TrainingPage>
   Widget build(BuildContext context) {
     final s = session;
     final maxN = firstMax;
-    final taskName = intensity == .8 ? '力量耐力间歇' : '持续耐力间歇';
+    final taskName = f80 ? '力量耐力间歇' : '持续耐力间歇';
     final project = widget.project;
     final controls = Row(
       children: [
@@ -741,7 +806,14 @@ class _TrainingPageState extends State<TrainingPage>
                         children: [
                           if (s == null) ...[
                             panel([
-                              _Summary(project, '拉 10 秒 · 休 6 秒'),
+                              _Summary(
+                                project,
+                                '拉 ${rules.pullMs ~/ 1000} 秒 · 休 ${rules.restMs ~/ 1000} 秒',
+                              ),
+                              Text(
+                                '实验协议 v${rules.version} · 目标带 ${rules.lowerPct}–${rules.upperPct}% MVC\n每次前 ${rules.rampMs / 1000} 秒起力，不计稳态达标率',
+                                style: caption,
+                              ),
                               if (best.isNotEmpty)
                                 Text(pbLabel, style: caption),
                               ...[
@@ -833,11 +905,19 @@ class _TrainingPageState extends State<TrainingPage>
                                                   maximum(forHand(side)) >
                                                       0) ...[
                                                 Text(
-                                                  '目标 ${(maximum(forHand(side)) * intensity).round()} N',
+                                                  '目标 ${rules.band(maximum(forHand(side))).target.round()} N',
                                                 ),
-                                                if (f80)
+                                                Text(
+                                                  rules
+                                                      .band(
+                                                        maximum(forHand(side)),
+                                                      )
+                                                      .range,
+                                                  style: caption,
+                                                ),
+                                                if (rules.floorPct != null)
                                                   Text(
-                                                    '结束阈值 ${(maximum(forHand(side)) * .7).round()} N',
+                                                    '掉力提醒线 ${rules.band(maximum(forHand(side))).floor!.round()} N',
                                                     style: const TextStyle(
                                                       fontSize: 13,
                                                     ),
@@ -927,7 +1007,11 @@ class _TrainingPageState extends State<TrainingPage>
                                 child: CustomPaint(
                                   painter: ForceChart(
                                     List.of(trace),
-                                    s.targetN,
+                                    s.activeBand?.target ?? 0,
+                                    band: s.activeBand,
+                                    slots: s.activeBand == null
+                                        ? 160
+                                        : (s.duration / 100).ceil(),
                                   ),
                                 ),
                               ),
@@ -946,16 +1030,15 @@ class _TrainingPageState extends State<TrainingPage>
                                     : () => setState(() {
                                         s.advance(clock.elapsedMilliseconds);
                                         s.skipSharedRest();
+                                        trace.clear();
                                       }),
                               ),
                             if (s.lowForce ||
                                 (both && s.phase == TrainingPhase.pull))
                               link(s.lowForce ? '持续低于阈值 · 结束本组' : '提前结束本组', () {
                                 s.endSet(atMs: clock.elapsedMilliseconds);
-                                if (both) {
-                                  trace.clear();
-                                  force = 0;
-                                }
+                                trace.clear();
+                                force = 0;
                                 if (!active) {
                                   unawaited(persist());
                                 } else {
@@ -990,15 +1073,22 @@ class _TrainingPageState extends State<TrainingPage>
                                 '$taskName · ${s.task.label} · ${s.task.edgeMm} mm · ${s.task.grip}',
                               ),
                               const SizedBox(height: 12),
-                              Text(
-                                '${s.endReason} · 完成 ${s.pulls.where((p) => p["reason"] == "完成").length} 次',
-                              ),
+                              Text(s.endReason ?? '训练结束'),
                               const SizedBox(height: 8),
+                              if (latestReport case final Fields report)
+                                Text(_reportText(report))
+                              else
+                                Text(
+                                  _evaluationSummary(
+                                    s.pulls,
+                                    s.task.rules.version,
+                                  ),
+                                ),
                               Text(saveMessage ?? '正在保存…', style: caption),
                             ]),
                             for (final p in s.pulls)
                               _ResultLine(
-                                '${p["hand"]} · 第 ${p["set"]} 组 · 第 ${p["rep"]} 次    平均 ${(p["meanN"] as double?)?.round() ?? "—"} N',
+                                '${p["hand"]} · 第 ${p["set"]} 组 · 第 ${p["rep"]} 次    平均 ${(p["meanN"] as double?)?.round() ?? "—"} N · 稳态达标 ${_ratio(p["inBandRatio"])}',
                               ),
                             if (saveMessage == '保存失败，可重试')
                               action('重新保存', saving ? null : () => persist()),
@@ -1154,6 +1244,35 @@ class _TrainingHistoryState extends State<TrainingHistory> {
                             '${row["legacy"] == true ? "旧版片段" : "查看曲线"} · ${row["samples"]} 点',
                           ),
                         ),
+                      if (row['report'] case final Fields report) ...[
+                        Text(_reportText(report)),
+                        CupertinoButton(
+                          padding: EdgeInsets.zero,
+                          onPressed: () async {
+                            await Clipboard.setData(
+                              ClipboardData(text: jsonEncode(report)),
+                            );
+                            if (context.mounted) {
+                              await showCupertinoDialog<void>(
+                                context: context,
+                                builder: (ctx) => CupertinoAlertDialog(
+                                  title: const Text('已复制训练报告'),
+                                  actions: [
+                                    CupertinoDialogAction(
+                                      onPressed: () => Navigator.pop(ctx),
+                                      child: const Text('好'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }
+                          },
+                          child: const Text('复制 JSON 报告'),
+                        ),
+                      ] else if (row["task"]["evaluation"] case {
+                        "version": final String version,
+                      })
+                        Text(_evaluationSummary(row['pulls'], version)),
                       if (row["task"]["targetsN"] is Map)
                         for (final side in ['右手', '左手'])
                           Text(
@@ -1167,13 +1286,18 @@ class _TrainingHistoryState extends State<TrainingHistory> {
                           if (row['attempts'] is List)
                             for (final a in row['attempts'])
                               Text(
-                                '${a["set"]} 组 ${a["round"]} 轮 · ${a["hand"]} · 峰值 ${a["peakN"].round()} N${a["interrupted"] == true ? " · 中止" : ""}',
+                                '${a["set"]} 组 ${a["round"]} 轮 · ${a["hand"]} · 峰值 ${a["peakN"].round()} N${_limitResult(a)}${a["interrupted"] == true ? " · 中止" : ""}',
                               )
                           else if (row['task']['protocol'] == 'light' &&
                               row['task']['version'] == 2)
                             for (final p in row['pulls'])
                               Text(
-                                '${p["hand"]} · ${p["grip"]} · 第 ${p["rep"]} 次 · ${p["meanN"].round()} N',
+                                '${p["hand"]} · ${p["grip"]} · 第 ${p["rep"]} 次 · ${p["meanN"].round()} N${_limitResult(p)}${p["interrupted"] == true ? " · 中止" : ""}',
+                              )
+                          else if (row['task']['evaluation'] is Map)
+                            for (final p in row['pulls'])
+                              Text(
+                                '${p["hand"]} · 第 ${p["set"]} 组 ${p["rep"]} 次 · ${p["reason"]}\n平均 ${p["meanN"]?.round() ?? "—"} N · 稳态达标 ${_ratio(p["inBandRatio"])}',
                               )
                           else if (row['task']['alternating'] == true)
                             for (final p in row['pulls'])
@@ -1197,20 +1321,80 @@ class _TrainingHistoryState extends State<TrainingHistory> {
   );
 }
 
+String _limitResult(Map row) {
+  if (row.containsKey('inBandRatio')) {
+    return ' · 稳态达标 ${_ratio(row["inBandRatio"])}';
+  }
+  if (row['met'] case final bool met) {
+    return ' · ${met ? "已达" : "未达"}下限 ${row["lowerN"].toStringAsFixed(1)} N';
+  }
+  if (row['aboveMs'] case final int ms) {
+    return ms == 0 ? ' · 未超上限' : ' · 超上限 ${(ms / 1000).toStringAsFixed(1)} 秒';
+  }
+  return '';
+}
+
+String _ratio(Object? value) =>
+    value is num ? '${(value * 100).toStringAsFixed(1)}%' : '—';
+
+String _evaluationSummary(List pulls, String version) {
+  int total(String key) =>
+      pulls.fold<int>(0, (sum, p) => sum + (p[key] as int? ?? 0));
+  String seconds(String key) => '${(total(key) / 1000).toStringAsFixed(1)} 秒';
+  final valid = total('inBandMs') + total('belowMs') + total('aboveMs');
+  return '实验协议 v$version · 稳态达标 ${_ratio(valid == 0 ? null : total("inBandMs") / valid)}\n'
+      '达标 ${seconds("inBandMs")} · 偏低 ${seconds("belowMs")}\n'
+      '偏高 ${seconds("aboveMs")} · 缺测 ${seconds("missingMs")}';
+}
+
 class ForceChart extends CustomPainter {
-  ForceChart(this.values, this.target);
+  ForceChart(
+    this.values,
+    this.target, {
+    this.band,
+    this.limit,
+    this.slots = 160,
+  });
+  final ForceBand? band;
+  final double? limit;
+  final int slots;
   final List<double> values;
   final double target;
   @override
   void paint(Canvas canvas, Size size) {
     final maxY = math.max(
-      target > 0 ? target / .72 : 360.0,
+      limit != null
+          ? limit! * 1.32
+          : target > 0
+          ? target / .72
+          : 360.0,
       values.fold<double>(0, math.max) * 1.12,
     );
     final grid = Paint()..color = const Color(0x26ffffff);
     for (int i = 0; i <= 4; i++) {
       final y = size.height * i / 4;
       canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+    }
+    if (band case final b?) {
+      canvas.drawRect(
+        Rect.fromLTRB(
+          0,
+          size.height * (1 - b.upper / maxY),
+          size.width,
+          size.height * (1 - b.lower / maxY),
+        ),
+        Paint()..color = const Color(0x42c2f68d),
+      );
+    }
+    if (limit case final double n) {
+      final y = size.height * (1 - n / maxY);
+      canvas.drawLine(
+        Offset(0, y),
+        Offset(size.width, y),
+        Paint()
+          ..color = const Color(0xffffad84)
+          ..strokeWidth = 1.5,
+      );
     }
     if (target > 0) {
       final y = size.height * (1 - target / maxY);
@@ -1228,7 +1412,7 @@ class ForceChart extends CustomPainter {
     var last = Offset.zero;
     for (final (i, value) in values.indexed) {
       last = Offset(
-        i / 159 * size.width,
+        i / math.max(1, slots - 1) * size.width,
         size.height * (1 - (value / maxY).clamp(0, 1)),
       );
       if (i == 0) {

@@ -126,6 +126,12 @@ class _DataPageState extends State<DataPage> {
               ],
             ),
           ),
+          const SizedBox(height: 16),
+          CupertinoButton.filled(
+            onPressed: () =>
+                Navigator.of(context).push(SessionRoute(const ReplayPage())),
+            child: const Text('CSV 拉力回放'),
+          ),
           if (Platform.isIOS) ...[
             const SizedBox(height: 24),
             Container(
@@ -224,7 +230,8 @@ class _CurvePageState extends State<CurvePage> {
 }
 
 class _Timeline extends CustomPainter {
-  _Timeline(this.points, this.peak);
+  _Timeline(this.points, this.peak, {this.gapUs = 500000});
+  final int gapUs;
   final List<(int, double)> points;
   final double peak;
   @override
@@ -235,7 +242,7 @@ class _Timeline extends CustomPainter {
     for (final (t, f) in points) {
       final x = size.width * (t - points.first.$1) / duration,
           y = size.height * (1 - (f / math.max(1, peak)).clamp(0, 1));
-      if (prev == null || t - prev > 500000) {
+      if (prev == null || t - prev > gapUs) {
         path.moveTo(x, y);
       } else {
         path.lineTo(x, y);
