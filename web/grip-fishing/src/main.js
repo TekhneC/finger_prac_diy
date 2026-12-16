@@ -1,5 +1,6 @@
 import {timeText,phaseName,windName,weatherPresets} from './environment.js';
 import {world} from './scene.js';
+import {createMountains} from './mountains.js';
 import {Sound} from './sound.js';
 import {clamp,low,high,band,Round,goal} from './game.js';
 import {MVP,Replay,csv,parse,gapUs} from './input.js';
@@ -12,9 +13,10 @@ const icon=(id,name)=>$(id).querySelector('use').setAttribute('href','#'+name);
 const sound=new Sound(),dialog=$('dialog'),canvas=$('world');
 const modes={sim:['模拟拉力','mouse'],ble:['蓝牙测力计','ble'],demo:['示例回放','file'],csv:['CSV 回放','file']};
 let draw;
-try{draw=world(canvas)}catch(err){
+document.body.inert=true;
+try{draw=world(canvas,{peak:await createMountains()})}catch(err){
   hide('fatal',false);label('fatal','无法启动 3D 场景，请在支持 WebGL 2 的浏览器中开启硬件加速后重新打开。');throw err;
-}
+}finally{document.body.inert=false}
 let mode='sim',phase='home',round=null,replay=null,custom,filename='',paused=false;
 let force=0,pressed=false,drag=false,kg=0,limit=0,prev=performance.now();
 let lastPacket=-Infinity,deviceUS=null,records=[],recordStart=null,resuming=false,connecting=false;

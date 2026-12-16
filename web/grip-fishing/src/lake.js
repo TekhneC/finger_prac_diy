@@ -27,7 +27,7 @@ function skyline(){
   const tex=new T.DataTexture(bytes,1672,1);
   tex.magFilter=tex.minFilter=T.LinearFilter;tex.needsUpdate=true;return tex;
 }
-const common=`
+const common=peak=>`
   uniform sampler2D plate,wind,ridge;
   uniform vec2 dim,crop;
   uniform float time;
@@ -45,6 +45,7 @@ const common=`
     return 1.-dot(y,vec2(256.,1.))*255./941.;
   }
   float storm(){return smoothstep(.42,1.,cloudiness);}
+  ${peak?.shader??''}
   // The plate has strong east-facing highlights. Recover rock detail in
   // cool skylight, then expose only west-facing ridges to the setting sun.
   vec3 eveningSlope(vec2 uv,float depth,vec3 stone,float bright,float fog){
@@ -73,7 +74,7 @@ const common=`
     }
     return shade*(.72+.28*west);
   }
-  vec3 landscape(vec3 c,vec2 uv,float depth){
+  vec3 foothills(vec3 c,vec2 uv,float depth,float fog){
     float day=skyLight.x,gold=skyLight.y;
     // Remove the fixed orange cast of the original dawn plate in the
     // valley. Recover cool stone and forest values before relighting.
@@ -86,8 +87,6 @@ const common=`
     c*=1.-fixedSun*.86;
     c=mix(c,vec3(.095,.169,.226),.48*fixedSun);
     float bright=luma(c);
-    float mist=smoothstep(.48,.8,uv.y);
-    float fog=exp(-abs(uv.y-.5)*8.)*(.29+.71*sin(3.14*uv.x));
     vec3 rock=c*vec3(.95,1.04,1.02);
     float east=1.-smoothstep(.36,.65,sunPos.x);
     rock+=gold*east*vec3(.54,.107,.008)*smoothstep(.12,.77,bright);
@@ -98,7 +97,18 @@ const common=`
     if(terrainLight.z>0.)rock=mix(rock,eveningSlope(uv,depth,c,bright,fog),terrainLight.z);
     vec3 night=vec3(.0011,.0032,.009)+vec3(.060,.122,.241)*bright;
     night+=vec3(.015,.036,.075)*skyLight.w*exp(-length((uv-moonPos)*vec2(1.72,1.))*4.8);
-    vec3 shade=mix(night,rock,day);
+    return mix(night,rock,day);
+  }
+  vec3 landscape(vec3 c,vec2 uv,float depth){
+    float day=skyLight.x,mist=smoothstep(.48,.8,uv.y);
+    float fog=exp(-abs(uv.y-.5)*8.)*(.29+.71*sin(3.14*uv.x));
+    #ifdef RELIEF_MAP
+    float mask=peakMask(uv);
+    vec3 shade=mask<1.?foothills(c,uv,depth,fog):vec3(0.);
+    if(mask>0.)shade=mix(shade,peakColour(uv,c),mask);
+    #else
+    vec3 shade=foothills(c,uv,depth,fog);
+    #endif
     vec3 haze=mix(vec3(.011,.020,.05),vec3(.35,.43,.51),day);
     return mix(shade*(1.-storm()*.46),haze,storm()*(.22*mist+.36*fog));
   }
@@ -179,7 +189,7 @@ const common=`
   }
   #endif
 `;
-export function lake(scene,camera,renderer){
+export function lake(scene,camera,renderer,peak=null){
   const texture=new T.TextureLoader().load(plate);
   texture.colorSpace=T.SRGBColorSpace;
   const noise=new Uint8Array(256*256*4);
@@ -195,6 +205,7 @@ export function lake(scene,camera,renderer){
   const light={skyLight:{value:new T.Vector4()},sunPos:{value:new T.Vector2()},
     moonPos:{value:new T.Vector2()},terrainLight:{value:new T.Vector3()},cloudiness:{value:.4}};
   const uniforms={
+    ...peak?.uniforms,
     ...light,windSpeed:{value:1},waveTime:{value:0},
     floatBase:{value:new T.Vector4()},floatTip:{value:new T.Vector3()},
     atmosphere:{value:null},canopy:{value:null},showTrees:{value:true},
@@ -204,7 +215,7 @@ export function lake(scene,camera,renderer){
   const sky=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
     uniforms,depthWrite:false,depthTest:false,
     vertexShader:'void main(){gl_Position=vec4(position.xy,1.,1.);}',
-    fragmentShader:common+`
+    fragmentShader:common(peak)+`
     void main(){
       vec2 uv=frame(gl_FragCoord.xy/dim);
       gl_FragColor=vec4(clouds(uv,texture2D(plate,uv).rgb),1.);
@@ -219,7 +230,7 @@ export function lake(scene,camera,renderer){
       void main(){wp=(modelMatrix*vec4(position,1.)).xyz;
         gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}
     `,
-    fragmentShader:common+`
+    fragmentShader:common(peak)+`
     varying vec3 wp;
     uniform vec4 rings[12];
     uniform vec4 floatBase;
@@ -294,6 +305,10 @@ export function lake(scene,camera,renderer){
       // Preserve a continuous reflected ridge from the shore to the foreground.
       // Sample it at the same distorted location as the glint mask.
       col=mix(col,refl,front*(.25+depth*.24+.21*mountain));
+      #ifdef RELIEF_MAP
+      // Replace fixed dawn highlights below the relit slopes.
+      col=mix(col,refl,.56*front*mountain*peakMask(reflected));
+      #endif
       col=mix(col,mix(vec3(.001,.009,.018),vec3(.006,.078,.093),day),depth*depth*.36);
       vec2 source=skyLight.z>skyLight.w?sunPos:moonPos;
       float visible=(skyLight.z>skyLight.w?terrainLight.x:terrainLight.y)*skyFraction;
@@ -378,6 +393,7 @@ export function lake(scene,camera,renderer){
       light.terrainLight.value.set(env.light.sunView,env.light.moonView,env.light.dusk);
       light.sunPos.value.fromArray(sun);light.moonPos.value.fromArray(moon);
       light.cloudiness.value=env.cover;
+      peak?.tick(env);
       uniforms.windSpeed.value=env.breeze;
       uniforms.waveTime.value=env.waterTime;
       skyMap.render(env.travel,size,crop,useVolume);

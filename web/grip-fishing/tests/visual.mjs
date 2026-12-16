@@ -1,21 +1,23 @@
-import {build} from 'esbuild';
+import {bundle} from '../study/bundle.mjs';
 import {chromium} from 'playwright-core';
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 fs.mkdirSync('test-output',{recursive:true});
 // Drive only the renderer with repeatable inputs and fixed time steps.
-const {outputFiles:[bundle]}=await build({stdin:{resolveDir:process.cwd(),contents:`
+const script=await bundle(`
 import {world} from './src/scene.js';
 import {Environment} from './src/environment.js';
+import {createMountains} from './src/mountains.js';
+window.ready=(async()=>{
 const environment=new Environment({clock:()=>12,seed:37});
-const draw=world(document.querySelector('canvas'),{fixedResolution:true,environment});
+const draw=world(document.querySelector('canvas'),{fixedResolution:true,environment,peak:await createMountains()});
 window.environment=environment;
 window.weather=draw.setWeather;
 window.sway=draw.setSway;
 window.setGlow=draw.setCatchGlow;
 window.paint=(dt,phase,clock,progress=0,load=0)=>draw(dt,phase,clock,progress,load,()=>{});
-`},bundle:true,write:false,loader:{'.png':'dataurl'}});
+})();`,true,true);
 const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),args:['--enable-unsafe-swiftshader']});
 try{
   const w=process.env.WIND?1920:Number(process.env.WIDTH)||1440;
@@ -24,7 +26,8 @@ try{
   p.on('pageerror',e=>{console.error(e);errors.push(e.message)});
   p.on('console',e=>{if(e.type()==='error'){console.error(e.text());errors.push(e.text())}});
   await p.setContent('<style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas></canvas>');
-  await p.addScriptTag({content:bundle.text});
+  await p.addScriptTag({content:script});
+  await p.evaluate(()=>window.ready);
   await p.waitForTimeout(750);
   if(process.env.WIND){
     // Track the top 25 dark pixels of the right-bank spruce against the

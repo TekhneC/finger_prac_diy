@@ -1,12 +1,12 @@
 # 开发优先级
 
-2026-12-15 · [Phase 2 硬件](decisions/D0002.md)与使用 MVP 的 iOS、网页双端同步推进。两端按 [D0003](decisions/D0003.md) 共享训练规则，轮用唯一一套 MVP。以下为建议优先级，同级任务可并行。
+2026-12-16 · [Phase 2 硬件](decisions/D0002.md)与使用 MVP 的 iOS、网页双端同步推进。两端按 [D0003](decisions/D0003.md) 共享训练规则，轮用唯一一套 MVP。以下为建议优先级，同级任务可并行。
 
 ## P0　网页真机联调与微观训练任务
 
 当前只使用拉力。正式训练规则待微观任务交付后接入。
 
-- [x] **网页原型**　按 [D0007](decisions/D0007.md) 完成 [Grip Fishing v0.6](../web/grip-fishing/README.md) 离线试玩、模拟控力、CSV 回放和模拟蓝牙测试。
+- [x] **网页原型**　按 [D0007](decisions/D0007.md) 完成 [Grip Fishing v0.7](../web/grip-fishing/README.md) 离线试玩、模拟控力、CSV 回放和模拟蓝牙测试。
 
 - [ ] **网页实测 · 项目负责人**　按[首版 brief](../docs/planning/Grip-Fishing-Brief.md) 验证 MVP 连接、去皮、断连恢复、延迟及实际视听反馈，记录目标电脑的帧时间与试玩表现。
 - [ ] **12 月 15 日（周二）· 合作者**　交付一份微观训练任务。建议共同核对各段时长、目标拉力曲线及单位、容差、评价规则与样例结果。训练计划设计和 iOS 开发并行。

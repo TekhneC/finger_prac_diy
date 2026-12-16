@@ -11,14 +11,14 @@ import {catchGlow} from './glow.js';
 import {clamp,band} from './game.js';
 const V=T.Vector3,pi=Math.PI;
 const smooth=x=>T.MathUtils.smoothstep(x,0,1);
-export function world(canvas,{fixedResolution=false,initialWeather='layers',environment=new Environment()}={}){
+export function world(canvas,{fixedResolution=false,initialWeather='layers',environment=new Environment(),peak=null}={}){
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(53,1,.045,850);
   camera.position.set(0,1.38,0);
   scene.environment=probe();
   scene.environmentIntensity=.8;
   const equipment=new T.Group();scene.add(equipment);
-  const water=lake(scene,camera,renderer),gear=rod(equipment,camera),fish=trout(scene,map=>renderer.initTexture(map));
+  const water=lake(scene,camera,renderer,peak),gear=rod(equipment,camera),fish=trout(scene,map=>renderer.initTexture(map));
   water.setWeather(initialWeather,true);
   const hemi=new T.HemisphereLight(0xfff4e4,0xaeccda,1.49);
   const key=new T.DirectionalLight(),fill=new T.DirectionalLight(0xe8f4ff);
@@ -42,11 +42,12 @@ export function world(canvas,{fixedResolution=false,initialWeather='layers',envi
   }
   let quality=1,slowFrames=0;
   function resize(){
-    camera.aspect=innerWidth/innerHeight;
+    const [width,height]=peak?.viewport?.()??[innerWidth,innerHeight];
+    camera.aspect=width/height;
     camera.updateProjectionMatrix();camera.projectionMatrix.elements[9]=.18;
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-    renderer.setPixelRatio(quality*Math.min(devicePixelRatio,1.65,Math.sqrt(2700000/(innerWidth*innerHeight))));
-    renderer.setSize(innerWidth,innerHeight,false);water.resize();
+    renderer.setPixelRatio(quality*Math.min(devicePixelRatio,1.65,Math.sqrt(2700000/(width*height))));
+    renderer.setSize(width,height,false);water.resize();
   }
   resize();addEventListener('resize',resize);
   const setRig=tackle(equipment,camera);
