@@ -57,9 +57,14 @@ class IntervalTask {
   double get targetN => rules.band(maximumN).target;
   double? get fatigueFloorN => rules.band(maximumN).floor;
 
-  Map<String, Object> toJson() => {
+  Map<String, Object> toJson({int? gapMs}) => {
     'protocol': '${rules.id}-platform-v1',
-    'evaluation': {...rules.snapshot(), 'pullMs': pullMs, 'restMs': restMs},
+    'evaluation': {
+      ...rules.snapshot(),
+      'maxGapMs': ?gapMs,
+      'pullMs': pullMs,
+      'restMs': restMs,
+    },
     'hand': label,
     if (alternating) ...{
       'firstHand': hand,
@@ -82,7 +87,8 @@ class IntervalTask {
 }
 
 class IntervalSession {
-  IntervalSession(this.task);
+  IntervalSession(this.task, {this.gapMs});
+  final int? gapMs;
   final IntervalTask task;
   TrainingPhase phase = TrainingPhase.pull;
   int phaseStart = 0, now = 0, set = 1, rep = 1;
@@ -90,7 +96,7 @@ class IntervalSession {
   String? endReason;
   double _sum = 0, _peak = 0;
   int _count = 0;
-  PullEvaluation _evaluation = PullEvaluation();
+  late PullEvaluation _evaluation = PullEvaluation(gapMs: gapMs);
   bool lowForce = false;
 
   bool _second = false;
@@ -137,7 +143,7 @@ class IntervalSession {
     });
     _sum = _peak = 0;
     _count = 0;
-    _evaluation = PullEvaluation();
+    _evaluation = PullEvaluation(gapMs: gapMs);
     lowForce = false;
   }
 
@@ -187,7 +193,9 @@ class IntervalSession {
     if (t < now || phase == TrainingPhase.finished) return;
     now = t;
     final last = _evaluation.lastMs;
-    if (last != null && t - last > task.rules.maxGapMs) lowForce = false;
+    if (last != null && t - last > (gapMs ?? task.rules.maxGapMs)) {
+      lowForce = false;
+    }
     while (phase != TrainingPhase.finished && t >= phaseStart + duration) {
       final boundary = phaseStart + duration;
       switch (phase) {

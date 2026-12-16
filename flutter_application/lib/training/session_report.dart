@@ -14,7 +14,7 @@ class TrainingTask {
     final c = IntervalProtocol.catalog;
     id = task['id'];
     source = task['source'] ?? 'simulated';
-    if (source != 'csv' && source != 'simulated') {
+    if (source != 'ble' && source != 'csv' && source != 'simulated') {
       throw const FormatException('未知数据来源');
     }
     if (task['schema'] != c['schema'] ||
@@ -57,7 +57,7 @@ class TrainingTask {
       'dual': dual,
       'sets': sets,
       'repetitions': reps,
-      'maxGapMs': source == 'csv'
+      'maxGapMs': source != 'simulated'
           ? (c['csvGapUs'] as int) ~/ 1000
           : c['maxGapMs'],
     };

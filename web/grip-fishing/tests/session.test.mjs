@@ -32,3 +32,10 @@ test('CSV replay stops at the last reading and excludes the transport gap',()=>{
   assert.equal(result.inBandMs,200);
   assert.equal(result.status,'partial');
 });
+
+test('device readings use the same gap threshold as CSV',()=>{
+  const report=replay({...task('F60'),source:'ble'},[[1500,180],[1800,180]],{stopMs:2000});
+  assert.equal(report.task.source,'ble');
+  assert.equal(report.missingMs,300);
+  assert.equal(report.inBandMs,200);
+});

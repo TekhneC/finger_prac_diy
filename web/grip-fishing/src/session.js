@@ -24,8 +24,8 @@ export function resolveTask(input) {
     mvcN[hand]=value;
   }
   const source=input.source??'simulated';
-  if(!['csv','simulated'].includes(source)) throw Error('Unknown source');
-  const maxGapMs=source==='csv'?catalog.csvGapUs/1000:catalog.maxGapMs;
+  if(!['csv','simulated','ble'].includes(source)) throw Error('Unknown source');
+  const maxGapMs=source!=='simulated'?catalog.csvGapUs/1000:catalog.maxGapMs;
   const rules = {...defaults,first,dual,sets,repetitions,maxGapMs};
   return {schema,version,source,id,grip,edgeMm,mvcN,first,dual,sets,repetitions,rules};
 }
