@@ -1,4 +1,5 @@
 import CoreBluetooth
+import AVFAudio
 import UniformTypeIdentifiers
 import SQLite3
 import Flutter
@@ -9,6 +10,7 @@ import UIKit
   private var completion: FlutterResult?
   private var temporary: URL?
   private var dyno: DynoBridge?
+  private let volume = VolumeInput()
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -20,10 +22,48 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     _ = sqlite3_libversion_number()
     dyno = DynoBridge(engineBridge.applicationRegistrar.messenger())
+    FlutterEventChannel(name: "crimpquest/volume", binaryMessenger: engineBridge.applicationRegistrar.messenger())
+      .setStreamHandler(volume)
     let channel = FlutterMethodChannel(name: "crimpquest/files", binaryMessenger: engineBridge.applicationRegistrar.messenger())
     channel.setMethodCallHandler { [weak self] call, result in
       self?.pick(call, result)
     }
+  }
+}
+
+// Observe public output-volume changes only while a simulation is on screen.
+// Do not write to system volume or synthesize button presses.
+private final class VolumeInput: NSObject, FlutterStreamHandler {
+  private let session = AVAudioSession.sharedInstance()
+  private var observation: NSKeyValueObservation?
+  private var generation = 0
+
+  func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+    generation += 1
+    let token = generation
+    do {
+      try session.setCategory(.ambient)
+      try session.setActive(true)
+    } catch {
+      events(FlutterError(code: "volume", message: "音量监听不可用", details: nil))
+      return nil
+    }
+    observation = session.observe(\.outputVolume, options: [.old, .new]) { [weak self] _, change in
+      guard let old = change.oldValue, let new = change.newValue, old != new else { return }
+      DispatchQueue.main.async {
+        guard self?.generation == token, UIApplication.shared.applicationState == .active else { return }
+        events(new > old ? 1 : -1)
+      }
+    }
+    return nil
+  }
+
+  func onCancel(withArguments arguments: Any?) -> FlutterError? {
+    generation += 1
+    observation?.invalidate()
+    observation = nil
+    try? session.setActive(false, options: .notifyOthersOnDeactivation)
+    return nil
   }
 }
 

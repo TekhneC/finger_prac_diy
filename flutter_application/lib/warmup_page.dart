@@ -18,6 +18,8 @@ class _WarmupPageState extends State<_WarmupPage> with WidgetsBindingObserver {
   String? paused;
   int index = 0;
   double? reading;
+  double manualN = 0;
+  bool get manual => widget.input == null && _manualEnabled.value;
   bool get done => index == widget.plan.timeline.length;
   int get ms => widget.input == null ? clock.elapsedMilliseconds : device.ms;
 
@@ -91,6 +93,8 @@ class _WarmupPageState extends State<_WarmupPage> with WidgetsBindingObserver {
     final pulling = step.phase == WarmupPhase.pull;
     final force = widget.input != null
         ? reading
+        : manual
+        ? manualN
         : pulling
         ? target == null
               ? null
@@ -108,7 +112,13 @@ class _WarmupPageState extends State<_WarmupPage> with WidgetsBindingObserver {
       backgroundColor: mist,
       navigationBar: CupertinoNavigationBar(
         middle: const Text('专项热身'),
-        trailing: _Badge(widget.input == null ? '模拟拉力' : '蓝牙实测'),
+        trailing: _Badge(
+          manual
+              ? '手动模拟'
+              : widget.input == null
+              ? '模拟拉力'
+              : '蓝牙实测',
+        ),
       ),
       child: SafeArea(
         child: ListView(
@@ -182,6 +192,8 @@ class _WarmupPageState extends State<_WarmupPage> with WidgetsBindingObserver {
               ),
             ),
             const SizedBox(height: 16),
+            if (manual && !done && paused == null)
+              _ManualForceBar(manualN, (n) => setState(() => manualN = n)),
             if (next != null)
               Text(
                 '下一步 · ${next.hand} ${switch (next.phase) {
@@ -218,11 +230,12 @@ class _WarmupPageState extends State<_WarmupPage> with WidgetsBindingObserver {
                     : '继续热身',
               ),
             ),
-            if (!done)
+            if (!done) ...[
               CupertinoButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('结束热身，返回设置'),
+                onPressed: ready ? () => Navigator.pop(context, true) : null,
+                child: Text(ready ? '跳过热身，开始正式训练' : '卸力稳定后可跳过热身'),
               ),
+            ],
           ],
         ),
       ),

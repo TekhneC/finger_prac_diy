@@ -46,8 +46,10 @@ void main() {
               .text,
           isEmpty,
         );
-        await tester.enterText(field, side == '右手' ? '250' : '200');
+        await tester.enterText(field, side == '右手' ? '200' : '160');
       }
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('include-warmup')));
       await tester.pump();
       await tester.tap(find.text('开始实测训练'));
       await tester.pump();

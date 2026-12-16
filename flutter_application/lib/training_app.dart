@@ -33,6 +33,7 @@ part 'warmup_page.dart';
 part 'stretch_page.dart';
 part 'catalog.dart';
 part 'device_page.dart';
+part 'manual_force.dart';
 part 'visuals.dart';
 part 'data_page.dart';
 part 'replay_page.dart';
@@ -96,8 +97,8 @@ Future<String> reviewPB(NavigatorState navigator, int id) async {
   return saved.isEmpty ? '' : '已记录 PB · ${saved.join(" / ")}';
 }
 
-String _recentLabel(ForceMark? mark) =>
-    mark == null ? '暂无' : '${mark.force} N · ${_markDate(mark.at)}';
+String _forceText(double n) =>
+    n.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
 
 String _markDate(DateTime value) =>
     value.toLocal().toIso8601String().split('T').first;
@@ -116,6 +117,8 @@ class TrainingApp extends StatelessWidget {
       textTheme: CupertinoTextThemeData(
         textStyle: TextStyle(color: ink, fontSize: 16, height: 1.35),
         navTitleTextStyle: TextStyle(
+          // Cupertino animates the title into the next route's non-inheriting back label.
+          inherit: false,
           color: ink,
           fontSize: 17,
           fontWeight: FontWeight.w700,
@@ -218,6 +221,8 @@ class _TrainingPageState extends State<TrainingPage>
       f80 ? IntervalProtocol.f80 : IntervalProtocol.f60;
   Demo? demo;
   bool get live => widget.project == Project.live;
+  bool get manual => !hardware && _manualEnabled.value;
+  double manualN = 0;
   void refresh() => setState(() {});
   void changeHand(String v) => setState(() => hand = v);
   bool get invalidLight => [hand, if (lightDual) other].any(
@@ -226,7 +231,12 @@ class _TrainingPageState extends State<TrainingPage>
   bool lightDual = true;
   void changeLightDual(bool value) => setState(() => lightDual = value);
   double? baselineFor(String side) {
-    final n = maximum(forHand(side));
+    if (interval && !edited.contains(side)) {
+      return intervalReference(side)?.force;
+    }
+    // The interval engine and replay protocol express targets as a fraction of MVC.
+    final inputN = inputForce(forHand(side));
+    final n = interval ? inputN * 100 / rules.targetPct : inputN;
     return n.isFinite && n > 0 ? n : null;
   }
 
@@ -274,17 +284,31 @@ class _TrainingPageState extends State<TrainingPage>
       streamDevice();
       return;
     }
+    final simulated = DeviceSession();
+    manualN = 0;
     ticker = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (!clock.isRunning) return;
-      setState(() => demo!.advance(elapsedMs, onSample: samples.add));
+      setState(() {
+        final d = demo!;
+        final now = elapsedMs;
+        if (!manual) {
+          d.advance(now, onSample: samples.add);
+          return;
+        }
+        // Feed the same 100 ms windows as measured input, without BLE or PB crossover.
+        while (!d.done && d.n < now ~/ 100) {
+          samples.add(d.n * 100000, manualN);
+          simulated.advanceWindow(d, manualN, manualN);
+        }
+      });
       if (demo!.done) unawaited(persist());
     });
   }
 
-  final rightMax = TextEditingController(text: '300'),
-      leftMax = TextEditingController(text: '300');
-  double maximum(TextEditingController c) => double.tryParse(c.text) ?? 0;
-  void editMax(String side) => setState(() {
+  final rightInput = TextEditingController(),
+      leftInput = TextEditingController();
+  double inputForce(TextEditingController c) => double.tryParse(c.text) ?? 0;
+  void editForce(String side) => setState(() {
     edited.add(side);
     revision++;
   });
@@ -320,46 +344,27 @@ class _TrainingPageState extends State<TrainingPage>
       ? ['右手', '左手']
       : [hand, if (widget.project == Project.light ? lightDual : both) other];
 
-  String markText(String side) {
-    final entry = marks[side];
-    final ref = entry?.training;
-    if (edited.contains(side)) {
-      return baselineFor(side) == null ? '未使用基准' : '本次手动设置';
-    }
-    if (ref == null) return baselineFor(side) == null ? '无匹配基准' : '模拟初值';
-    if (entry?.eligibleWeek != null && entry?.week != ref) {
-      return '近 7 天可用基准 · ${_markDate(ref.at)}';
-    }
-    if (entry?.fallback == true && entry?.history != ref) {
-      return '历史可用基准 · ${_markDate(ref.at)}';
-    }
-    final label = switch (entry!.kind) {
-      'weekPB' => '近 7 天 PB',
-      'historyPB' => '历史 PB',
-      _ => '手动基准',
-    };
-    return '$label · ${_markDate(ref.at)}';
+  bool get interval => f80 || widget.project == Project.f60;
+
+  ForceMark? intervalReference(String side) {
+    final record = marks[side];
+    return record?.eligibleWeek ?? record?.eligibleHistory;
   }
 
-  String get pbLabel => [
-    for (final side in ['右手', '左手'])
-      if (marks[side]?.history case final record?)
-        '$side · 历史 PB ${record.force} N · ${_markDate(record.at)}\n近 7 天 PB ${_recentLabel(marks[side]?.week)}',
-  ].join('\n');
+  String mvcLabel(String side) {
+    final ref = intervalReference(side);
+    return ref == null ? '暂无基准' : 'MVC ${_forceText(ref.force)} N';
+  }
 
   Widget? get fallbackNotice {
     final sides = participating
         .where((h) => marks[h]?.fallback == true && !edited.contains(h))
         .toList();
     if (sides.isEmpty) return null;
-    final label =
-        sides.any((side) => marks[side]?.history != marks[side]?.training)
-        ? '历史可用基准'
-        : '历史 PB';
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 6, 18, 2),
       child: Text(
-        '${sides.join("、")}近 7 天无可用基准，已使用$label。请核对或重新测试。',
+        '${sides.join("、")}近 7 天无可用基准，已沿用历史基准。',
         style: const TextStyle(
           color: Color(0xff99420f),
           fontSize: 13,
@@ -372,6 +377,13 @@ class _TrainingPageState extends State<TrainingPage>
   Map<String, Fields> referenceSnapshot(int started) {
     final result = <String, Fields>{};
     for (final h in participating) {
+      if (interval && edited.contains(h)) {
+        result[h] = {
+          'kind': 'targetOverride',
+          'targetN': inputForce(forHand(h)),
+        };
+        continue;
+      }
       final value = baselineFor(h);
       if (value == null) continue;
       final entry = marks[h];
@@ -400,10 +412,13 @@ class _TrainingPageState extends State<TrainingPage>
     for (final e in next.entries) {
       final mark = e.value;
       if (!edited.contains(e.key)) {
-        final value = mark.training?.force;
-        forHand(e.key).text =
-            value?.toString() ??
-            (!hardware && (f80 || widget.project == Project.f60) ? '300' : '');
+        final value =
+            (interval ? intervalReference(e.key) : mark.training)?.force;
+        forHand(e.key).text = value == null
+            ? ''
+            : interval
+            ? _forceText(rules.band(value).target)
+            : value.toString();
       }
       for (final peak in [mark.week, mark.eligibleWeek]) {
         if (peak == null) continue;
@@ -440,14 +455,11 @@ class _TrainingPageState extends State<TrainingPage>
   bool get f80 => widget.project == Project.f80;
   bool get both => alternate && (f80 || widget.project == Project.f60);
   TextEditingController forHand(String side) =>
-      side == '右手' ? rightMax : leftMax;
+      side == '右手' ? rightInput : leftInput;
   String get other => hand == '右手' ? '左手' : '右手';
-  double get firstMax => maximum(forHand(hand));
-  bool get validMax =>
-      firstMax.isFinite &&
-      firstMax > 0 &&
-      (!both ||
-          (maximum(forHand(other)).isFinite && maximum(forHand(other)) > 0));
+  bool get validTargets =>
+      participating.every((side) => baselineFor(side) != null);
+
   Future<void> loadSettings() async {
     final current = ++revision;
     try {
@@ -512,25 +524,18 @@ class _TrainingPageState extends State<TrainingPage>
     }
   }
 
-  Future<void> rememberPlan(double maxN) async {
-    final second = both ? maximum(forHand(other)) : null;
-    final secondSide = other;
-    final snapshot = (hand, grip, edge, widget.project!.name, reps, sets);
+  Future<void> rememberPlan() async {
+    final project = widget.project!.name;
+    final plan = {
+      'reps': reps,
+      'sets': sets,
+      'firstHand': hand,
+      'alternate': both,
+    };
     try {
-      await TrainingLog.use((s) {
-        if (!hardware) s.remember(snapshot.$1, snapshot.$2, snapshot.$3, maxN);
-        if (!hardware && second != null) {
-          s.remember(secondSide, snapshot.$2, snapshot.$3, second);
-        }
-        s.setPlan(snapshot.$4, {
-          'reps': snapshot.$5,
-          'sets': snapshot.$6,
-          'firstHand': snapshot.$1,
-          'alternate': second != null,
-        });
-      });
+      await TrainingLog.use((s) => s.setPlan(project, plan));
       if (mounted) {
-        setState(() => settingsMessage = hardware ? '已保存组次预设' : '已保存手动基准和当前预设');
+        setState(() => settingsMessage = '已保存组次预设');
       }
     } catch (_) {
       if (mounted) setState(() => settingsMessage = '设置保存失败');
@@ -551,17 +556,20 @@ class _TrainingPageState extends State<TrainingPage>
   bool get active =>
       (demo != null && !demo!.done) ||
       session != null && session!.phase != TrainingPhase.finished;
+  void resetConditions() {
+    revision++;
+    setState(() {
+      conditions.edge = 20;
+      conditions.grip = '四指半扣';
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     input.addListener(inputChanged);
-    if (hardware ||
-        widget.project == Project.light ||
-        widget.project == Project.short) {
-      rightMax.clear();
-      leftMax.clear();
-    }
+    if (widget.project == null) _resetGeneration.addListener(resetConditions);
     unawaited(loadSettings());
     if (live) startDemo();
     if (widget.project == Project.short) hand = '右手 / 左手';
@@ -584,10 +592,11 @@ class _TrainingPageState extends State<TrainingPage>
     WidgetsBinding.instance.removeObserver(this);
     subscription?.cancel();
     input.removeListener(inputChanged);
+    _resetGeneration.removeListener(resetConditions);
     if (widget.input == null) input.dispose();
     ticker?.cancel();
-    rightMax.dispose();
-    leftMax.dispose();
+    rightInput.dispose();
+    leftInput.dispose();
     baseline.dispose();
     super.dispose();
   }
@@ -653,8 +662,8 @@ class _TrainingPageState extends State<TrainingPage>
         expiry?.cancel();
         session = null;
         demo = null;
-        rightMax.clear();
-        leftMax.clear();
+        rightInput.clear();
+        leftInput.clear();
         if (live) startDemo();
         if (widget.project != Project.hold) baseline.clear();
         settingsMessage = null;
@@ -717,9 +726,13 @@ class _TrainingPageState extends State<TrainingPage>
         ..done = true
         ..result = live
             ? '实时测力 · ${(demo!.n / 10).toStringAsFixed(1)} 秒 · 末次 ${demo!.force.round()} N'
+            : widget.project == Project.mvc
+            ? '提前结束'
             : '提前结束 · 已完成 ${demo!.pulls.length} 次';
     }
   }
+
+  bool includeWarmup = true;
 
   WarmupPlan get warmupPlan {
     final short = widget.project == Project.short;
@@ -727,7 +740,10 @@ class _TrainingPageState extends State<TrainingPage>
       for (final side in participating)
         side: short
             ? marks[side]?.eligibleWeek?.force
-            : rules.band(baselineFor(side)!).target,
+            : switch (baselineFor(side)) {
+                final double n => rules.band(n).target,
+                null => null,
+              },
     }, short: short);
   }
 
@@ -743,21 +759,20 @@ class _TrainingPageState extends State<TrainingPage>
     if (!mounted || start != true || (hardware && !input.ready)) return;
     if (plan.short) {
       runDemo();
-    } else if (validMax) {
+    } else if (validTargets) {
       begin();
     }
   }
 
   void begin() {
-    if (!validMax) return;
-    final maxN = firstMax;
+    if (!validTargets) return;
     session = IntervalSession(
       IntervalTask(
         hand: hand,
         grip: grip,
         edgeMm: edge,
-        maximumN: maxN,
-        otherMaximumN: both ? maximum(forHand(other)) : null,
+        maximumN: baselineFor(hand)!,
+        otherMaximumN: both ? baselineFor(other)! : null,
         intensity: f80 ? .8 : .6,
         repetitions: reps,
         sets: sets,
@@ -770,6 +785,7 @@ class _TrainingPageState extends State<TrainingPage>
     expiry?.cancel();
     references = referenceSnapshot(id);
     force = 0;
+    manualN = 0;
     trace.clear();
     paused = false;
     saveMessage = null;
@@ -798,7 +814,9 @@ class _TrainingPageState extends State<TrainingPage>
       return;
     }
     final ramp = ((t - s.phaseStart) / 900).clamp(0.0, 1.0);
-    force = s.phase == TrainingPhase.pull
+    force = manual
+        ? manualN
+        : s.phase == TrainingPhase.pull
         ? s.targetN * ramp * (1 + .035 * math.sin(t / 460) - .018 * (s.rep - 1))
         : 0;
     samples.add(t * 1000, force);
@@ -946,8 +964,7 @@ class _TrainingPageState extends State<TrainingPage>
           final record = await TrainingLog.use(
             (s) => s.recordsFor(grip, edge, source: source)[hand]!,
           );
-          message +=
-              '\n$hand · 历史 PB ${record.history?.force} N · 近 7 天 PB ${record.week?.force} N';
+          marks[hand] = record;
           mvcSummary = message;
         } else if (interruption == null &&
             [Project.short, Project.f80, Project.f60].contains(project)) {
@@ -1077,7 +1094,6 @@ class _TrainingPageState extends State<TrainingPage>
   @override
   Widget build(BuildContext context) {
     final s = session;
-    final maxN = firstMax;
     final taskName = f80 ? '力量耐力间歇' : '持续耐力间歇';
     final project = widget.project;
     final controls = Row(
@@ -1102,7 +1118,11 @@ class _TrainingPageState extends State<TrainingPage>
                 border: null,
                 middle: Text(project.label),
                 trailing: _Badge(
-                  hardware ? (input.connected ? '蓝牙实测' : '已断连') : '模拟拉力',
+                  hardware
+                      ? (input.connected ? '蓝牙实测' : '已断连')
+                      : manual
+                      ? '手动模拟'
+                      : '模拟拉力',
                 ),
               ),
         child: SafeArea(
@@ -1161,11 +1181,6 @@ class _TrainingPageState extends State<TrainingPage>
                                 project,
                                 '拉 ${rules.pullMs ~/ 1000} 秒 · 休 ${rules.restMs ~/ 1000} 秒',
                               ),
-                              Text(
-                                '实验协议 v${rules.version} · 目标带 ${rules.lowerPct}–${rules.upperPct}% MVC\n每次前 ${rules.rampMs / 1000} 秒起力，不计稳态达标率',
-                                style: caption,
-                              ),
-
                               ...[
                                 const SizedBox(height: 10),
                                 CupertinoSlidingSegmentedControl<bool>(
@@ -1212,7 +1227,7 @@ class _TrainingPageState extends State<TrainingPage>
                               const SizedBox(height: 16),
                               ...[
                                 const Text(
-                                  '训练 MVC（N）',
+                                  '目标力（N）',
                                   style: TextStyle(fontWeight: FontWeight.w600),
                                 ),
                                 const SizedBox(height: 6),
@@ -1226,11 +1241,6 @@ class _TrainingPageState extends State<TrainingPage>
                                           child: Column(
                                             children: [
                                               Text(side, style: caption),
-                                              Text(
-                                                markText(side),
-                                                style: caption,
-                                                textAlign: TextAlign.center,
-                                              ),
                                               const SizedBox(height: 5),
                                               CupertinoTextField(
                                                 textAlign: TextAlign.center,
@@ -1247,48 +1257,24 @@ class _TrainingPageState extends State<TrainingPage>
                                                     ),
                                                 key: ValueKey(side),
                                                 controller: forHand(side),
-                                                placeholder: '输入基准',
+                                                placeholder: '输入目标力',
                                                 keyboardType:
                                                     const TextInputType.numberWithOptions(
                                                       decimal: true,
                                                     ),
-                                                onChanged: (_) => editMax(side),
+                                                onChanged: (_) =>
+                                                    editForce(side),
                                               ),
                                               const SizedBox(height: 6),
-                                              if (maximum(forHand(side))
-                                                      .isFinite &&
-                                                  maximum(forHand(side)) >
-                                                      0) ...[
-                                                Text(
-                                                  '目标 ${rules.band(maximum(forHand(side))).target.round()} N',
-                                                ),
-                                                Text(
-                                                  rules
-                                                      .band(
-                                                        maximum(forHand(side)),
-                                                      )
-                                                      .range,
-                                                  style: caption,
-                                                ),
-                                                if (rules.floorPct != null)
-                                                  Text(
-                                                    '掉力提醒线 ${rules.band(maximum(forHand(side))).floor!.round()} N',
-                                                    style: const TextStyle(
-                                                      fontSize: 13,
-                                                    ),
-                                                  ),
-                                              ],
+                                              Text(
+                                                mvcLabel(side),
+                                                style: caption,
+                                              ),
                                             ],
                                           ),
                                         ),
                                       ),
                                   ],
-                                ),
-                                Text(
-                                  hardware
-                                      ? '请填写实测最大力或先完成同条件测试。'
-                                      : '无基准时初始 300 N 为模拟值，请分别核对。',
-                                  style: caption,
                                 ),
                               ],
                             ]),
@@ -1332,10 +1318,7 @@ class _TrainingPageState extends State<TrainingPage>
                               ),
                             ),
                             if (settingsMessage != null) Text(settingsMessage!),
-                            link(
-                              hardware ? '保存组次预设' : '保存手动基准和预设',
-                              validMax ? () => rememberPlan(maxN) : null,
-                            ),
+                            link('保存组次预设', rememberPlan),
                           ] else if (active) ...[
                             title(
                               paused
@@ -1457,6 +1440,8 @@ class _TrainingPageState extends State<TrainingPage>
                         ],
                       ),
               ),
+              if (manual && active && !paused)
+                _ManualForceBar(manualN, (n) => setState(() => manualN = n)),
               if (!loadingBest &&
                   demo == null &&
                   s == null &&
@@ -1471,11 +1456,31 @@ class _TrainingPageState extends State<TrainingPage>
                   s == null &&
                   demo == null &&
                   (project == Project.short ||
-                      ((project == Project.f80 || project == Project.f60) &&
-                          validMax)))
-                link(
-                  '专项热身 · ${warmupPlan.durationLabel}',
-                  hardware && !input.ready ? null : openWarmup,
+                      project == Project.f80 ||
+                      project == Project.f60))
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 4,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          includeWarmup
+                              ? '训练前热身 · ${warmupPlan.durationLabel}'
+                              : '本次跳过热身',
+                          style: const TextStyle(color: ink, fontSize: 16),
+                        ),
+                      ),
+                      CupertinoSwitch(
+                        key: const ValueKey('include-warmup'),
+                        value: includeWarmup,
+                        onChanged: (value) =>
+                            setState(() => includeWarmup = value),
+                      ),
+                    ],
+                  ),
                 ),
               if (project != null &&
                   project != Project.live &&
@@ -1497,12 +1502,18 @@ class _TrainingPageState extends State<TrainingPage>
                     hardware && !input.ready
                         ? null
                         : switch (project) {
-                            Project.f80 ||
-                            Project.f60 => validMax ? begin : null,
+                            Project.f80 || Project.f60 =>
+                              !validTargets
+                                  ? null
+                                  : includeWarmup
+                                  ? openWarmup
+                                  : begin,
+                            Project.short =>
+                              includeWarmup ? openWarmup : runDemo,
                             Project.light when invalidLight => null,
                             Project.hold
-                                when !maximum(baseline).isFinite ||
-                                    maximum(baseline) <= 0 =>
+                                when !inputForce(baseline).isFinite ||
+                                    inputForce(baseline) <= 0 =>
                               null,
                             _ => runDemo,
                           },
@@ -1583,8 +1594,14 @@ class _TrainingHistoryState extends State<TrainingHistory> {
       trailing: CupertinoButton(
         padding: EdgeInsets.zero,
         onPressed: () async {
+          final generation = _resetGeneration.value;
           await Navigator.of(context).push(SessionRoute(const DataPage()));
-          if (mounted) setState(() => records = load());
+          if (mounted) {
+            setState(() {
+              if (generation != _resetGeneration.value) filters.clear();
+              records = load();
+            });
+          }
         },
         child: const Text('数据'),
       ),
@@ -1743,7 +1760,7 @@ class _TrainingHistoryState extends State<TrainingHistory> {
                       if (row["task"]["targetsN"] is Map)
                         for (final side in ['右手', '左手'])
                           Text(
-                            '$side · 目标 ${row["task"]["targetsN"][side].round()} N · 完成 ${(row["pulls"] as List).where((p) => p["hand"] == side && p["reason"] == "完成").length} 次',
+                            '$side · 目标 ${_roundedForce(row["task"]["targetsN"][side])} N · 完成 ${(row["pulls"] as List).where((p) => p["hand"] == side && p["reason"] == "完成").length} 次',
                           )
                       else if (row["task"]["targetN"] is num)
                         Text('目标 ${row["task"]["targetN"].round()} N'),
@@ -1753,13 +1770,13 @@ class _TrainingHistoryState extends State<TrainingHistory> {
                           if (row['attempts'] is List)
                             for (final a in row['attempts'])
                               Text(
-                                '${a["set"]} 组 ${a["round"]} 轮 · ${a["hand"]} · 峰值 ${a["peakN"].round()} N${_limitResult(a)}${a["interrupted"] == true ? " · 中止" : ""}',
+                                '${a["set"]} 组 ${a["round"]} 轮 · ${a["hand"]} · 峰值 ${_roundedForce(a["peakN"])} N${_limitResult(a)}${a["interrupted"] == true ? " · 中止" : ""}',
                               )
                           else if (row['task']['protocol'] == 'light' &&
                               row['task']['version'] == 2)
                             for (final p in row['pulls'])
                               Text(
-                                '${p["hand"]} · ${p["grip"]} · 第 ${p["rep"]} 次 · ${p["meanN"].round()} N${_limitResult(p)}${p["interrupted"] == true ? " · 中止" : ""}',
+                                '${p["hand"]} · ${p["grip"]} · 第 ${p["rep"]} 次 · ${_roundedForce(p["meanN"])} N${_limitResult(p)}${p["interrupted"] == true ? " · 中止" : ""}',
                               )
                           else if (row['task']['evaluation'] is Map)
                             for (final p in row['pulls'])
@@ -1789,6 +1806,7 @@ class _TrainingHistoryState extends State<TrainingHistory> {
 }
 
 String _referenceDescription(Map ref) {
+  if (ref['kind'] == 'targetOverride') return '手动目标力 ${ref["targetN"]} N';
   final label = switch (ref['kind']) {
     'weekPB' => '近 7 天 PB',
     'historyPB' => '历史 PB 回退',
@@ -1800,12 +1818,19 @@ String _referenceDescription(Map ref) {
   return '$label ${ref["forceN"]} N${date == null ? "" : " · ${_markDate(date)}"}';
 }
 
+String _roundedForce(Object? value) =>
+    value is num && value.isFinite ? value.round().toString() : '—';
+
 String _limitResult(Map row) {
   if (row.containsKey('inBandRatio')) {
     return ' · 稳态达标 ${_ratio(row["inBandRatio"])}';
   }
   if (row['met'] case final bool met) {
-    return ' · ${met ? "已达" : "未达"}下限 ${row["lowerN"].toStringAsFixed(1)} N';
+    final lower = row['lowerN'];
+    final label = lower is num && lower.isFinite
+        ? lower.toStringAsFixed(1)
+        : '—';
+    return ' · ${met ? "已达" : "未达"}下限 $label N';
   }
   if (row['aboveMs'] case final int ms) {
     return ms == 0 ? ' · 未超上限' : ' · 超上限 ${(ms / 1000).toStringAsFixed(1)} 秒';

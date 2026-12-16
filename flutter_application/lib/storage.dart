@@ -74,6 +74,13 @@ class TrainingLog {
   }
 
   static Future<List<Json>> readAll() => use((s) => s.rows());
+
+  static Future<int> clearLocalData() async {
+    await pending;
+    final leftovers = await use((s) => s.clearLocalData());
+    failed.clear();
+    return leftovers;
+  }
 }
 
 class Store {
@@ -108,6 +115,31 @@ class Store {
   final Database db;
   final Directory dir;
   File curve(int id) => File('${dir.path}/$id.cq');
+  int clearLocalData() {
+    // Keep the migration marker so a leftover legacy file cannot reappear.
+    db.execute('BEGIN IMMEDIATE');
+    try {
+      for (final table in ['sessions', 'baselines', 'plans', 'profile']) {
+        db.execute('DELETE FROM $table');
+      }
+      db.execute('COMMIT');
+    } catch (_) {
+      db.execute('ROLLBACK');
+      rethrow;
+    }
+    final owned = RegExp(r'^-?\d+\.(cq(\.tmp)?|json)$');
+    var leftovers = 0;
+    for (final file in dir.listSync(followLinks: false).whereType<File>()) {
+      if (!owned.hasMatch(file.uri.pathSegments.last)) continue;
+      try {
+        file.deleteSync();
+      } on FileSystemException {
+        leftovers++;
+      }
+    }
+    return leftovers;
+  }
+
   bool has(int id) =>
       db.select('SELECT 1 FROM sessions WHERE id=?', [id]).isNotEmpty;
   void migrate() {

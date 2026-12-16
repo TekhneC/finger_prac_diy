@@ -190,8 +190,7 @@ extension on _TrainingPageState {
                   side: side,
                   controller: forHand(side),
                   value: baselineFor(side),
-                  source: markText(side),
-                  onChanged: () => editMax(side),
+                  onChanged: () => editForce(side),
                 ),
               ),
             ],
@@ -249,13 +248,8 @@ extension on _TrainingPageState {
         if (d == null) ...[
           panel([
             _Summary(project, project.note),
-            if (pbLabel.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Text(pbLabel, style: caption),
-              ),
             Text(switch (project) {
-              Project.mvc => '固定姿势，逐渐拉到最大。完整测试自动记录峰值，训练默认优先使用近 7 天最高值。',
+              Project.mvc => '固定姿势，逐渐拉到最大。完成测试后自动记录峰值。',
               Project.rfd => '先稳定预拉，再快速发力。比较起力与 200 毫秒后的拉力。',
               Project.critical => '同一只手重复全力拉 24 轮，取最后 3 轮平均力的均值。',
               Project.hold => '达到目标后计时。持续低于目标的 90% 达 2 秒时结束。',
@@ -270,7 +264,7 @@ extension on _TrainingPageState {
               ),
               for (final entry in shortBaselines.entries)
                 Text(
-                  '${entry.key}下限 ${OneSidedRules.lower(entry.value).toStringAsFixed(1)} N · ${markText(entry.key)}',
+                  '${entry.key}下限 ${OneSidedRules.lower(entry.value).toStringAsFixed(1)} N',
                   style: caption,
                 ),
               if (shortBaselines.length < 2)
@@ -284,6 +278,7 @@ extension on _TrainingPageState {
                   if (v != null) changeHand(v);
                 },
               ),
+            if (project == Project.mvc) _MvcBests(marks[hand]),
             if (hold) ...[
               const SizedBox(height: 16),
               const Text('目标拉力（N）'),
@@ -377,6 +372,7 @@ extension on _TrainingPageState {
               const SizedBox(height: 6),
               Text(saveMessage ?? '正在保存…', style: caption),
               if (project == Project.mvc && mvcSummary != null) ...[
+                _MvcBests(marks[hand]),
                 Row(
                   children: [
                     const Expanded(child: Text('纳入训练基准')),
@@ -422,6 +418,42 @@ extension on _TrainingPageState {
               ),
         ],
       ],
+    );
+  }
+}
+
+class _MvcBests extends StatelessWidget {
+  const _MvcBests(this.records);
+  final HandRecords? records;
+
+  @override
+  Widget build(BuildContext context) {
+    if (records?.history == null) return const SizedBox.shrink();
+    Widget best(String label, ForceMark? mark) => Expanded(
+      child: Column(
+        children: [
+          Text(label, style: caption),
+          const SizedBox(height: 4),
+          Text(
+            mark == null ? '—' : '${_forceText(mark.force)} N',
+            style: const TextStyle(
+              color: teal,
+              fontSize: 21,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 18),
+      child: Row(
+        children: [
+          best('近 7 天最佳', records?.week),
+          Container(width: 1, height: 34, color: const Color(0xffe2eae6)),
+          best('历史最佳', records?.history),
+        ],
+      ),
     );
   }
 }
