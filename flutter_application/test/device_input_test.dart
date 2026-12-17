@@ -21,6 +21,61 @@ Uint8List packet(List<ForcePoint> values) {
 }
 
 void main() {
+  testWidgets('scan displays short keys and truncates long keys', (
+    tester,
+  ) async {
+    final input = DynoInput()
+      ..selected = true
+      ..scanning = true;
+    input.devices.addAll({'abc': '短', '12345678': '长'});
+    await tester.pumpWidget(CupertinoApp(home: DevicePage(input)));
+    expect(find.text('短 · abc'), findsOneWidget);
+    expect(find.text('长 · 123456'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    input.dispose();
+  });
+
+  for (final action in ['lost', 'close', 'tare']) {
+    testWidgets('synchronous $action stops the current BLE packet', (
+      tester,
+    ) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        DynoInput.channel,
+        (_) async => true,
+      );
+      final input = DynoInput()
+        ..selected = true
+        ..name = '测试设备';
+      addTearDown(input.dispose);
+      var count = 0;
+      final subscription = input.readings.listen((_) {
+        if (++count != 1) return;
+        switch (action) {
+          case 'lost':
+            input.lost('连接中断');
+          case 'close':
+            input.close();
+          case 'tare':
+            input.tare();
+        }
+      });
+      addTearDown(subscription.cancel);
+      await input.handle(
+        MethodCall('packet', packet([(0, 1.0), (100000, 2.0)])),
+      );
+      expect(count, 1);
+      expect(input.connected, action == 'tare');
+      expect(input.selected, action != 'close');
+      expect(input.status, switch (action) {
+        'lost' => '连接中断',
+        'close' => '模拟模式',
+        _ => '正在去皮，请保持空载',
+      });
+      if (action != 'tare') expect(input.force, isNull);
+      await input.close();
+    });
+  }
+
   testWidgets('volume follows external resets and accumulates rapid presses', (
     tester,
   ) async {

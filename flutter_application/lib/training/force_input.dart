@@ -113,6 +113,9 @@ class DynoInput extends ChangeNotifier implements ForceInput {
               _window.removeAt(0);
             }
             _stream.add(p);
+            // A synchronous listener can reset the connection or tare.
+            // Discard the rest of the old packet in either case.
+            if (_window.isEmpty) return;
           }
           final us = packet.last.$1;
           if (us - _lastUpdate >= 100000 || _lastUpdate == 0) {

@@ -81,7 +81,9 @@ class DevicePage extends StatelessWidget {
               for (final e in input.devices.entries)
                 CupertinoButton(
                   onPressed: () => input.connect(e.key),
-                  child: Text('${e.value} · ${e.key.substring(0, 6)}'),
+                  child: Text(
+                    '${e.value} · ${e.key.substring(0, math.min(6, e.key.length))}',
+                  ),
                 ),
             if (input.selected)
               CupertinoButton(
