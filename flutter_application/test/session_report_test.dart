@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_application/storage.dart' show Samples;
 import 'package:flutter_application/training/force_csv.dart';
 import 'package:flutter_application/training/session_report.dart';
 import 'package:flutter_application/training_app.dart';
@@ -26,6 +27,32 @@ void main() {
       }
     });
   }
+  test('report keeps first sample per ms without changing raw data', () {
+    final bytes =
+        (Samples()
+              ..add(100000, 10)
+              ..add(100000, 20)
+              ..add(100999, 40)
+              ..add(101000, 30))
+            .bytes();
+    final readings = Samples.reportReadings(bytes);
+    expect(readings.toList(), [(100, 10.0), (101, 30.0)]);
+    final task = TrainingTask(
+      jsonDecode(File('../shared/tasks/F80.json').readAsStringSync()),
+    );
+    final report = task.replay(readings, stopMs: 300);
+    expect(report['pulls'].first['peakN'], 30);
+    expect(Samples.decode(bytes).length, 4);
+    final backwards =
+        (Samples()
+              ..add(100999, 10)
+              ..add(100000, 20))
+            .bytes();
+    expect(
+      () => Samples.reportReadings(backwards).toList(),
+      throwsFormatException,
+    );
+  });
   test('rejects early mandatory skip and incompatible versions', () {
     final config = jsonDecode(
       File('../shared/tasks/F60.json').readAsStringSync(),
