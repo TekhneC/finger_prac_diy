@@ -20,6 +20,18 @@ class Samples {
   }
 
   Uint8List bytes() => _data.toBytes();
+  // Keep the first reading per millisecond, as in live evaluation and CSV.
+  // Raw samples retain their original microsecond timestamps.
+  static Iterable<(int, double)> reportReadings(Uint8List bytes) sync* {
+    int last = -1;
+    for (final (us, force) in decode(bytes)) {
+      final ms = us ~/ 1000;
+      if (ms == last) continue;
+      yield (ms, force);
+      last = ms;
+    }
+  }
+
   static Iterable<(int, double)> decode(Uint8List bytes) sync* {
     if (bytes.length % 16 != 4 || ascii.decode(bytes.sublist(0, 4)) != 'CQ01') {
       throw const FormatException('曲线格式错误');
