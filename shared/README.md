@@ -1,6 +1,6 @@
 # 训练任务与双端回放
 
-本目录交接四种标准任务、操作序列和验收数据。实验参数版本为 `0.1`。Flutter 和网页各自执行训练逻辑，使用同一份[规则目录](../flutter_application/assets/interval_protocol.json)。更改阈值或时序时递增版本，保留历史报告的参数快照。当前不把旧版报告重新套用新版规则。
+本目录交接四种标准任务、操作序列和验收数据。实验参数版本为 `0.1`。Flutter 已实现训练评价，网页端可按协议接入同一份[规则目录](../flutter_application/assets/interval_protocol.json)。更改阈值或时序时递增版本，保留历史报告的参数快照。当前不把旧版报告重新套用新版规则。
 
 ## 快速核对
 
@@ -12,7 +12,7 @@
 node shared/check-replays.mjs
 ```
 
-命令先用 Dart 生成各场报告，再由 Node 验证人工预期和完整 JSON 的逐字段一致性。临时报告在结束时清理。仅验证离线评价模块，不连接 BLE、不运行游戏渲染。另可在 Flutter 工程运行 `flutter test`，在网页工程运行 `npm test`。
+命令用 Dart 生成报告，按共享样例核对预期字段。网页端实现及双端逐字段复核待完成。
 
 - [单次发力样例](replays/interval_v01.json)覆盖阈值边界、非等间隔、掉力重置与无有效样本。
 - [整场样例](replays/sessions.json)通过 `id` 选任务，`task` 可覆盖示例条件。默认从 0 ms 到结束每 100 ms 输入 `forceN`，`segments` 按顺序覆盖半开区间，值为 null 表示缺测。`csv` 场景读[实际示例文件](../docs/planning/demo.csv)。`expect` 是整场预期，`checks` 按从零开始的发力序号抽查关键字段。
@@ -20,18 +20,18 @@ node shared/check-replays.mjs
 
 ## 离线核对记录
 
-2026-12-16 运行 `node shared/check-replays.mjs`，四种任务共 15 份整场报告通过预期值检查，Dart 与 JS 报告逐字段一致。
+2026-12-17 运行 `node shared/check-replays.mjs`，Dart 的 15 份整场报告通过预期值检查。
 
-另有 8 份 `cq.flow/1` 阶段回放逐字段一致，覆盖单手、双手、直接开练、短拉缺基准、轻负荷免热身、主动提前结束、异常中断以及跳过拉伸。App 端另见[界面流程测试](../flutter_application/test/training_flow_test.dart)，使用模拟时钟、临时数据库和模拟 BLE 数据包。阶段回放不运行游戏渲染或连接硬件。
+另有 8 份 `cq.flow/1` 阶段回放通过时长及嵌套报告检查，覆盖单手、双手、直接开练、短拉缺基准、轻负荷免热身、主动提前结束、异常中断以及跳过拉伸。App 端另见[界面流程测试](../flutter_application/test/training_flow_test.dart)，使用模拟时钟、临时数据库和模拟 BLE 数据包。阶段回放不运行游戏渲染或连接硬件。
 
-| [整场样例](replays/sessions.json) | 两端结果 |
+| [整场样例](replays/sessions.json) | Dart 结果 |
 |---|---|
 | f80-edges-gap | 225 N 和 255 N 均达标。稳态 8.5 秒中达标 5.5 秒，偏低、偏高、缺测各 1 秒。计时完成，状态为 complete |
 | f80-handoff | 第 18.5 秒提示掉力并确认结束本组，完成 1/3 次。第二次发力 2.5 秒，原因为 endSet，整场为 partial |
 | f80-perfect-partial | 第 5 秒停止，稳态达标率 100%，计划达成率 3.5/8.5，整场为 partial |
 | demo-csv | 按 30 秒样例终点截断，完成两次发力，首次峰值在第 3 秒 |
 
-[网页测试](../web/grip-fishing/tests/session.test.mjs)按 12、30、60、144 fps 模拟推进 demo.csv，每帧收齐经过的样本，保留设备时间戳。四档完整报告均与直接回放一致。此项只覆盖离线回放，游戏实时接入和 BLE 真机联调待验收。
+网页端接入后，建议按 12、30、60、144 fps 回放 demo.csv，保留原始时间戳并与直接回放的报告逐字段核对。
 
 ## 输入 cq.task/1
 
@@ -48,7 +48,7 @@ node shared/check-replays.mjs
 
 ## 回放接口
 
-- [Dart](../flutter_application/lib/training/session_report.dart) 的 `TrainingTask(task).schedule(actions)`、`replay(readings, actions: actions, stopMs: end)` 与 [JavaScript](../web/grip-fishing/src/session.js) 的 `timeline(task, actions)`、`replay(task, samples, {actions, stopMs})` 对应。时间轴返回发力窗口，窗口间为空档，不产生目标力。JS 的 `replayCsv(task, text, actions)` 按录制终点截断。网页模块可独立调用，钓鱼演示仍采用原计分规则。
+- [Dart](../flutter_application/lib/training/session_report.dart) 使用 `TrainingTask(task).schedule(actions)` 生成发力窗口，使用 `replay(readings, actions: actions, stopMs: end)` 生成报告。窗口间为空档，不产生目标力。
 - 评价输入为严格递增的会话毫秒和牛顿对，暂停时间从时钟中扣除。正常边界先切阶段。操作按时间顺序给出，例如 `[{"type":"endSet","atMs":18500}]`。手动结束先收该时刻的样本，再结算。`endSet` 只能用于间歇发力中，`skipRest` 只能用于可跳过的双手休息，非法操作报错。`stopMs` 结束整场，若未传入则按计划走到终点。
 - CSV 为 UTF-8，表头 `t_us,force_kg`，至少两个严格递增的非负整数微秒时间戳，保留负拉力。首样本归零，kgf 乘 9.80665 得 N。评价时相对时间向下取整到毫秒，同毫秒取首样本，录制终点向上取整。原始预览保留微秒。CSV 和蓝牙输入（`source: ble`）使用 250 ms 缺口阈值，模拟序列使用 500 ms。App 实测中断时保存已采集部分，回放同一段时使用报告中的结束时间和操作列表。超过阈值的区间不累计有效时间，掉力计时重置。原始自由测力示例有 6186 点，首次峰值 8 kgf 在 3 秒，缺口为 14995313–16003125 µs。
 
