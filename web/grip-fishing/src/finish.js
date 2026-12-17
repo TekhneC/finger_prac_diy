@@ -30,6 +30,56 @@ function tile(w,h,paint){
   const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
   map.wrapS=map.wrapT=T.RepeatWrapping;return map;
 }
+// Small maps in the fly's own UV space. Coating wear exposes a smoother
+// metal layer, while pits collect a muted brown tarnish. Repeat at the seam.
+export function wornMetal(brass=false){
+  const w=256,h=128,r=seeded();
+  const colours=new Uint8Array(w*h*4),surface=new Uint8Array(w*h*4);
+  const lattice=Array.from({length:64*64},r);
+  const sample=(x,y)=>lattice[(x&63)+64*(y&63)];
+  function noise(u,v,n,m){
+    const x=u*n,y=v*m,i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j;
+    return (1-b)*((1-a)*sample(i,j)+a*sample(i+1,j))
+      +b*((1-a)*sample(i,j+1)+a*sample(i+1,j+1));
+  }
+  const base=brass?[170,119,57]:[75,80,78];
+  const polish=brass?[241,200,119]:[195,193,175];
+  const stain=brass?[77,58,36]:[96,62,40];
+  const smooth=T.MathUtils.smoothstep;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const u=x/w,v=y/h,k=(y*w+x)*4;
+    const grain=noise(u,v,32,32),fine=r();
+    const field=.52*noise(u,v,8,4)+.28*noise(u,v,16,16)+.20*grain;
+    const contact=brass?.11*Math.sin(Math.PI*v):.23*Math.exp(-((u-.52)**2)/.025);
+    const wear=smooth(field+contact+.13*(fine-.5),.49,.84);
+    const oxide=smooth(.67-field+.23*(grain-.5),.24,.56);
+    for(let c=0;c<3;c++){
+      const metal=base[c]+(polish[c]-base[c])*wear;
+      colours[k+c]=metal+(stain[c]-metal)*oxide+15*(fine-.5);
+    }
+    // Three.js packs roughness in green, metalness in blue.
+    surface[k+1]=128-67*wear+57*oxide+18*(fine-.5);
+    surface[k+2]=231-127*oxide;
+    colours[k+3]=surface[k+3]=255;
+  }
+  // Short abrasion lines run along the wire, with crossing scuffs on the bead.
+  for(let i=0;i<135;i++){
+    const x=r()*w,y=r()*h,slope=(r()-.5)*(brass?1.6:.42),length=3+r()**2*29;
+    for(let j=0;j<length;j++){
+      const k=4*((Math.floor(x+j)%w)+w*((Math.floor(y+j*slope)+h)%h));
+      for(let c=0;c<3;c++)colours[k+c]=.55*colours[k+c]+.45*polish[c];
+      surface[k+1]=64;surface[k+2]=238;
+    }
+  }
+  const map=new T.DataTexture(colours,w,h),finish=new T.DataTexture(surface,w,h);
+  map.colorSpace=T.SRGBColorSpace;
+  for(const tex of [map,finish]){
+    tex.wrapS=tex.wrapT=T.RepeatWrapping;
+    tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;
+    tex.generateMipmaps=true;tex.anisotropy=4;tex.needsUpdate=true;
+  }
+  return new T.MeshStandardMaterial({map,roughness:1,metalness:1,roughnessMap:finish,metalnessMap:finish});
+}
 export function cork(){
   const map=tile(640,512,(g,r)=>{
     const rings=9;
@@ -49,7 +99,9 @@ export function cork(){
       g.beginPath();g.ellipse(x,y,w,h,.17*(r()-.5),0,2*PI);g.fill();
     }
   });
-  return new T.MeshStandardMaterial({map,color:0xd0bba3,bumpMap:map,bumpScale:.00047,roughness:.84,envMapIntensity:.27});
+  const material=new T.MeshStandardMaterial({map,color:0xd0bba3,bumpMap:map,bumpScale:.00047,roughness:.84,envMapIntensity:.27});
+  material.defines.CORK_GRIP=1;
+  return material;
 }
 export function graphite(){
   const map=tile(256,256,(g,r)=>{

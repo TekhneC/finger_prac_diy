@@ -1,23 +1,29 @@
 // Fresh WebGL state and identical clocks for each trial. The baseline omits
 // the optional shader entirely, including its texture fetches and uniforms.
 import {chromium} from 'playwright-core';
-import {bundle,folder,target} from '../study/bundle.mjs';
+import {bundle,folder as studyFolder,target} from '../study/bundle.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
 const samples=Number(process.env.FRAMES||900),rounds=Number(process.env.ROUNDS||4);
+const rainTest=process.argv.includes('--rain');
+const folder=rainTest?'test-output/rain':studyFolder;
 const scripts={};
-for(const variant of ['baseline',target]){
-  const on=variant===target;
+const variants=rainTest?['overcast','noRings','rain']:['baseline',target];
+for(const variant of variants){
+  const on=variant!=='baseline';
   scripts[variant]=await bundle(`
     import {world} from './src/scene.js';
-    import {Environment} from './src/environment.js';
+    import {Environment,weatherPresets} from './src/environment.js';
     ${on?"import {createPeak} from './study/peak.js';":''}
     window.ready=(async()=>{
       const environment=new Environment({clock:()=>12,seed:37});
+      ${rainTest?`const weather=weatherPresets.${variant==='overcast'?'overcast':'rain'};
+      environment.setWeather(weather);
+      Object.assign(environment,weather,{wetness:weather.rain,rings:${variant!=='noRings'}});`:''}
       const draw=world(document.querySelector('canvas'),{environment,fixedResolution:true,peak:${on?'await createPeak()':'null'}});
       window.draw=draw;
-    })();`,on);
+    })();`,on,rainTest||target==='panorama');
 }
 const sizes=Object.fromEntries(Object.entries(scripts).map(([k,s])=>[k,Buffer.byteLength(s)]));
 const browser=await chromium.launch({channel:'chrome'});
@@ -25,7 +31,7 @@ const runs=[],errors=[];
 let device;
 try{
   for(let round=0;round<rounds;round++){
-    for(const variant of round%2?[target,'baseline']:['baseline',target]){
+    for(const variant of round%2?[...variants].reverse():variants){
       const p=await browser.newPage({viewport:{width:1920,height:1080},deviceScaleFactor:1});
       p.on('pageerror',e=>errors.push(e.message));
       p.on('console',e=>{if(e.type()==='error')errors.push(e.text())});
@@ -87,7 +93,7 @@ function stats(entries){
   const row={};
   for(const key of ['gpu','raf','submit']){
     const a=entries.flatMap(e=>e[key]).sort((x,y)=>x-y);
-    for(const k of [50,95])row[key+k]=+a[Math.ceil(k/100*a.length)-1].toFixed(4);
+    for(const k of [50,95,99])row[key+k]=+a[Math.ceil(k/100*a.length)-1].toFixed(4);
     if(key==='gpu')row.valid=a.length;
     if(key==='raf')row.over16=a.filter(t=>t>1000/60).length;
   }

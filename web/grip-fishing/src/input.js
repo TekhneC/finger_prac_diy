@@ -28,6 +28,17 @@ export function parse(text){
   });
 }
 export const gapUs=250000;
+export function diagPacket(view){
+  if(view.byteLength!==20||view.getUint8(0)!==0x7f||view.getUint8(1)!==18)return null;
+  return {
+    pktSeq:view.getUint32(2,true),
+    samplesTotal:view.getUint32(6,true),
+    txConfOk:view.getUint32(10,true),
+    txErr:view.getUint16(14,true),
+    congest:view.getUint16(16,true),
+    connIntMs:view.getUint16(18,true)*1.25
+  };
+}
 export class Replay {
   constructor(rows){
     this.rows=rows;
@@ -56,12 +67,23 @@ export class Replay {
 
 const uuid=n=>'7e4e170'+n+'-1ea6-40c9-9dcc-13d34ffead57';
 export class MVP {
-  constructor(samples,lost){
+  constructor(samples,lost,hooks={}){
     this.lost=lost;
     this.receive=e=>{
       try{
-        const rows=packet(e.target.value);
-        if(rows.length)samples(rows);
+        const view=e.target.value;
+        const diag=diagPacket(view);
+        if(diag){hooks.onDiag?.(diag);return}
+        const rows=packet(view);
+        if(!rows.length)return;
+        // A repeated notification must neither advance the round nor refresh the timeout.
+        const prev=this.previousPacket;
+        if(prev?.length===rows.length&&rows.every((r,i)=>r.us===prev[i].us&&r.kg===prev[i].kg)){
+          hooks.onDuplicate?.(rows);
+          return;
+        }
+        this.previousPacket=rows;
+        samples(rows);
       }catch(err){lost(err.message)}
     };
     this.disconnect=()=>{this.detach();lost('设备已断开')};
@@ -70,19 +92,42 @@ export class MVP {
   async connect(){
     if(!navigator.bluetooth)throw Error('请使用支持 Web Bluetooth 的桌面 Chrome 或 Edge，通过 localhost 打开。');
     this.close();
+    let stage="选择设备";
     try{
-      this.device=await navigator.bluetooth.requestDevice({filters:[{services:[uuid(1)]}]});
-      this.device.addEventListener('gattserverdisconnected',this.disconnect);
-      const server=await this.device.gatt.connect();
-      const service=await server.getPrimaryService(uuid(1));
-      this.data=await service.getCharacteristic(uuid(2));
-      this.control=await service.getCharacteristic(uuid(3));
+      this.device=await navigator.bluetooth.requestDevice({filters:[{services:[uuid(1)]},{name:'Progressor_DIY'}],optionalServices:[uuid(1)]});
+      const device=this.device;
+      for(let attempt=0; ;attempt++){
+        try{
+          stage="建立蓝牙连接";
+          const server=await device.gatt.connect();
+          stage="查找 MVP 服务";
+          const service=await server.getPrimaryService(uuid(1));
+          stage="查找测力数据特征";
+          const data=await service.getCharacteristic(uuid(2));
+          stage="查找控制特征";
+          const control=await service.getCharacteristic(uuid(3));
+          if(!server.connected)throw new DOMException('设备已断开','NetworkError');
+          this.data=data;
+          this.control=control;
+          break;
+        }catch(err){
+          if(err.name!=='NetworkError'||attempt>=2||this.device!==device)throw err;
+          if(device.gatt.connected)device.gatt.disconnect();
+          await new Promise(resolve=>setTimeout(resolve,600*(attempt+1)));
+          if(this.device!==device)throw Error('连接已取消');
+        }
+      }
+      device.addEventListener('gattserverdisconnected',this.disconnect);
       this.data.addEventListener('characteristicvaluechanged',this.receive);
+      stage="订阅测力数据";
       await this.data.startNotifications();
+      stage="启动测量";
       await this.command(0x65);
     }catch(e){
       this.close();
-      throw Error(e.name==='NotFoundError'?'未选择设备，请确认 MVP 已开机并断开其他 App。':e.message);
+      if(stage==="选择设备" && e.name==='NotFoundError')
+        throw Error('未选中设备。请选择 Progressor_DIY 并点击配对。若列表为空，请断开其他 App 后重启 MVP。');
+      throw Error(stage+'失败（'+e.name+'）'+e.message);
     }
   }
   command(code){
@@ -93,11 +138,13 @@ export class MVP {
   detach(){
     this.device?.removeEventListener('gattserverdisconnected',this.disconnect);
     this.data?.removeEventListener('characteristicvaluechanged',this.receive);
+    this.previousPacket=null;
     this.data=this.control=null;
   }
   close(){
     this.detach();
     if(this.device?.gatt.connected)this.device.gatt.disconnect();
+    this.device=null;
   }
   async stop(){
     try{if(this.ready)await this.command(0x66)}finally{this.close()}

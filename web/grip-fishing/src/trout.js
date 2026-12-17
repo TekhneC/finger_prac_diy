@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {markings,pigment,scaleRelief} from './markings.js';
 import skin from '../assets/trout.png';
 
 // Atlas coordinates describe length and depth. Width, cross-section roundness
@@ -68,6 +69,7 @@ export function trout(scene,onTextureReady){
   const root=new T.Group();scene.add(root);
   const map=new T.TextureLoader().load(skin,onTextureReady);
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  const spots={value:markings()},variety={value:new T.Vector2()};
   const muscle={value:0},clock={value:0};
   const glow={tint:{value:new T.Color(0xffebb7)},strength:{value:0},fill:{value:0}};
   // Both the textured model and its silhouette share the exact same bend.
@@ -79,8 +81,8 @@ export function trout(scene,onTextureReady){
   `;
   function flexible(mat,mask=false){
     mat.onBeforeCompile=s=>{
-      s.uniforms.beat=muscle;s.uniforms.clock=clock;
-      s.vertexShader='uniform float beat,clock;\n'+s.vertexShader
+      Object.assign(s.uniforms,{spots,variety});s.uniforms.beat=muscle;s.uniforms.clock=clock;
+      s.vertexShader='uniform float beat,clock; uniform vec2 variety;\n#ifdef MEMBRANE\nattribute vec2 finUv; varying vec2 finCoord;\n#endif\n'+s.vertexShader
         .replace('#include <beginnormal_vertex>',mask?'#include <beginnormal_vertex>':`
           #include <beginnormal_vertex>
           ${bend}
@@ -89,26 +91,66 @@ export function trout(scene,onTextureReady){
         `).replace('#include <begin_vertex>',`
           #include <begin_vertex>
           ${mask?bend:''}
+          #ifdef MEMBRANE
+            finCoord=finUv;
+          #endif
+          // Sculpt the shoulder, belly and tail stock together with their
+          // attached fins and silhouette. Leave the mouth and sockets fixed.
+          float brook=step(.5,variety.x)*(1.-step(1.5,variety.x));
+          float lake=step(1.5,variety.x);
+          float shoulder=smoothstep(.225,.34,uv.x)*(1.-smoothstep(.34,.67,uv.x));
+          float stock=smoothstep(.09,.28,position.x)*(1.-smoothstep(.28,.39,position.x));
+          transformed.y+=shoulder*(brook*.015-lake*.006);
+          transformed.y*=1.+shoulder*(.08*brook-.065*lake)+stock*(.12*brook-.16*lake);
+          transformed.z*=1.+shoulder*(.14*brook-.09*lake)-.11*stock*lake;
+          #ifdef MEMBRANE
+            float dorsal=step(.38,uv.x)*(1.-step(.60,uv.x))*step(.70,uv.y);
+            transformed.x+=(.034*lake-.023*brook)*finCoord.y*dorsal;
+            transformed.y+=(.015*lake-.012*brook)*finCoord.y*dorsal;
+            float paired=step(uv.y,.40)*(1.-step(.80,uv.x));
+            transformed.x+=paired*finCoord.y*(.023*lake-.013*brook);
+          #endif
+          float tail=smoothstep(.363,.497,position.x);
+          float fork=1.-smoothstep(.0,.115,abs(position.y));
+          if(variety.x>.5){
+            transformed.x+=tail*(variety.x>1.5?-.092*fork:.031*fork);
+            transformed.y*=1.+tail*(variety.x>1.5?.31:-.09);
+          }
           transformed.z+=bend;
           transformed.x-=position.z*slope*.65+d*abs(bend)*.24;
         `);
       if(mask)return;
       s.uniforms.awardTint=glow.tint;s.uniforms.awardStrength=glow.strength;s.uniforms.awardFill=glow.fill;
       s.fragmentShader='uniform vec3 awardTint; uniform float awardStrength,awardFill;\n'+
-        s.fragmentShader.replace('#include <opaque_fragment>',`
+        pigment+s.fragmentShader.replace('#include <map_fragment>',`
+          #include <map_fragment>
+          diffuseColor.rgb=scales(diffuseColor.rgb,vMapUv);
+          #ifdef USE_BUMPMAP
+            float relief=texture2D(bumpMap,vBumpMapUv).r-.467;
+            diffuseColor.rgb*=1.+.41*relief;
+          #endif
+        `).replace('#include <roughnessmap_fragment>',`
+          #include <roughnessmap_fragment>
+          #ifdef USE_BUMPMAP
+            roughnessFactor=clamp(roughnessFactor-.21*relief,.26,.60);
+          #endif
+        `).replace('#include <opaque_fragment>',`
           float edge=1.-clamp(abs(dot(normalize(vViewPosition),normal)),0.,1.);
           float facing=clamp(dot(normal,vec3(-.3,.42,.85)),0.,1.);
           outgoingLight+=diffuseColor.rgb*awardFill*(.48+.52*facing);
           outgoingLight+=awardTint*awardStrength*(.006+.16*edge*edge*edge);
+          vec3 hot=max(outgoingLight-.58,0.);
+          outgoingLight+=hot/(1.+2.65*hot)-hot;
           #include <opaque_fragment>
         `);
     };
     return mat;
   }
   const wet=flexible(new T.MeshPhysicalMaterial({map,color:0xe3ebef,metalness:.26,roughness:.42,
-    clearcoat:.45,clearcoatRoughness:.24,bumpMap:map,bumpScale:.00029,envMapIntensity:.75}));
+    clearcoat:.45,clearcoatRoughness:.24,bumpMap:scaleRelief(),bumpScale:.13,envMapIntensity:.75}));
   const membrane=flexible(new T.MeshPhysicalMaterial({map,side:T.DoubleSide,roughness:.5,metalness:.12,
     clearcoat:.22,alphaTest:.55,color:0xd6dddf,transparent:true,opacity:.94,forceSinglePass:true}));
+  membrane.defines.MEMBRANE=1;
   // The glow mask shares geometry and transforms, with no lighting pass.
   const silhouette=new T.Scene();
   const skinMask=flexible(new T.MeshBasicMaterial(),true);
@@ -152,6 +194,9 @@ export function trout(scene,onTextureReady){
       const z=side*(p.z+Math.sin(Math.PI*v)*(bow+1.25*Math.sin(u*2*Math.PI*12)));
       return [vec(p.x,p.y,z),p.x,p.y];
     });
+    const finUv=[];
+    for(let i=0;i<=42;i++)for(let j=0;j<=14;j++)finUv.push(i/42,j/14);
+    geo.setAttribute('finUv',new T.Float32BufferAttribute(finUv,2));
     return add(geo,membrane);
   }
   fin([[905,168,0],[1060,178,0],[1255,196,0]],
@@ -169,8 +214,9 @@ export function trout(scene,onTextureReady){
     fin([[1009,565,39],[1053,555,56],[1100,564,42]],
       [[1010,571,53],[1082,671,87],[1180,707,110],[1207,594,89],[1117,566,61]],9,side);
   }
-  return {root,silhouette,glow,flex(t,power){
-    muscle.value=power*.44;clock.value=t*15;
+  return {root,silhouette,glow,flex(t,power,fish){
+    variety.value.set(fish?.id==='brook'?1:fish?.id==='lake'?2:0,fish?.rare?1:0);
+    muscle.value=power*.44;clock.value=t*(fish?.beat??15);
     mandible.rotation.z=-.053*(.5+.5*Math.sin(t*4.7));
   }};
 }

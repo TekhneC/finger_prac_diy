@@ -1,0 +1,43 @@
+<!doctype html><html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>晨曦湖 · 风雨与钓竿 | CrimpQuest</title>
+<style>
+:root{font:14px "Segoe UI","Microsoft YaHei",sans-serif;color:#fffdf7;--pad:clamp(16px,3vw,54px);--glass:#0a1d2aca;--paper:#fffcf2}
+body{margin:0;overflow:hidden;background:#081822;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+header,footer{position:fixed;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding-inline:var(--pad);pointer-events:none}
+header{top:0;padding-top:22px;padding-bottom:75px;background:linear-gradient(#03152486,transparent)}
+.brand{display:flex;align-items:center;gap:12px;text-shadow:0 1px 8px #102738}
+strong{font-size:21px;font-weight:600;letter-spacing:-.5px}
+.brand span{border-left:1px solid #fffa;padding-left:15px;letter-spacing:.12em}
+svg{width:36px;height:36px;stroke:currentColor;stroke-width:1.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+footer{bottom:0;background:linear-gradient(transparent,#031320ba 59%,#031320df);padding-top:62px;padding-bottom:max(env(safe-area-inset-bottom),24px);flex-wrap:wrap;gap:12px}
+nav,.tools,.stamp{display:flex;gap:6px;align-items:center}
+nav,button{border:1px solid #ffffff38;background:var(--glass);border-radius:28px;pointer-events:auto}
+button{height:39px;padding:0 17px;font:inherit;color:inherit;cursor:pointer}
+nav{padding:4px;gap:1px}nav button{background:none;border:none}
+button:hover{background-color:#536872}button:focus-visible{outline:2px solid #ffdb92}
+button[aria-pressed=true]{background:var(--paper);color:#0a1d2c}
+.stamp{gap:18px}time{font-size:clamp(38px,5vw,70px);line-height:1.1;font-weight:300;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+small{color:#ffdc9d;font-size:14px;letter-spacing:2px}
+#timeline{width:100%;display:flex;align-items:center;gap:18px;color:#e3e7e9;font-size:12px}
+input{width:100%;accent-color:#ffe0a2;pointer-events:auto;cursor:ew-resize;margin:0}
+#loading{position:fixed;inset:0;background:#081822;text-align:center;align-content:center;letter-spacing:.14em}
+.clean footer,.clean header{display:none}
+@media(max-width:910px){header{padding-top:12px}.brand span,small{display:none}strong{font-size:16px}
+.brand{gap:5px}.brand svg{width:27px}.tools{gap:3px}button{padding:0 10px;height:32px;font-size:12px}
+footer{padding-block:26px 12px}nav{padding:3px}nav button{padding:0 11px}.stamp{gap:8px}}
+@media(max-width:710px){footer{gap:8px}button{padding:0 8px}.brand strong{display:none}time{font-size:29px}nav button{padding:0 7px}#timeline{gap:8px}}
+#wind{min-width:91px}
+@media(max-width:550px){.brand{display:none}button{padding:0 6px}header,footer{justify-content:center}#wind{min-width:62px}nav button{padding-inline:5px}}
+@media(max-width:365px){.tools,nav{flex-wrap:wrap;justify-content:center}button{padding-inline:4px}nav button{font-size:11px;padding-inline:3px}}
+</style></head>
+<body>
+<canvas id="lake"></canvas>
+<header><div class="brand"><svg viewBox="0 0 28 28"><path d="M2 18 10 6l4 6 4-6 8 12-8-4-4 3-4-3-8 4ZM3 21l7-3 4 2 4-2 7 3M5 24l5-2 4 2 4-2 5 2"/></svg><strong>CrimpQuest</strong><span>晨曦湖 · v0.9.1</span></div>
+<div class="tools"><button id="cloud" aria-pressed="false">阴天</button><button id="rain" aria-pressed="true">小雨</button><button id="wind" title="切换自动、向左、无风和向右">自动风向</button><button id="slow" aria-pressed="false">慢放</button><button id="pause" aria-pressed="false">暂停</button><button id="hide" title="按 H 或点击画面恢复">隐藏界面</button></div></header>
+<footer><div class="stamp"><time>12:00</time><small>正午</small></div>
+<nav aria-label="画面"><button data-shot="rod" aria-pressed="true">持竿</button><button data-shot="cast">抛竿入水</button><button data-shot="float" title="拖动旋转">浮漂近景</button><button data-shot="fly" title="拖动旋转">鱼钩近景</button><button data-shot="jump">鱼跃回落</button></nav>
+<div id="timeline"><span>00:00</span><input aria-label="湖畔时间" step="1" type="range" min="0" max="1439" value="720"><span>24:00</span></div></footer>
+<div id="loading">正在加载晨曦湖</div>
+<script>/*bundle*/</script><!--license--></body></html>

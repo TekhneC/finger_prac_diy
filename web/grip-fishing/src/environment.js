@@ -21,7 +21,8 @@ export function windName(wind){
   return wind<.1?'无风':wind<.56?'轻风':wind<1.14?'微风':'劲风';
 }
 export const weatherPresets={
-  clear:{wind:.40,cover:.10},breeze:{wind:1,cover:.40},overcast:{wind:1.40,cover:.91}
+  clear:{wind:.40,cover:.10,rain:0},breeze:{wind:1,cover:.40,rain:0},
+  overcast:{wind:1.40,cover:.91,rain:0},rain:{wind:1.40,cover:.91,rain:1}
 };
 function orbit(hour,moon){
   const u=clamp((hour-6)/12);
@@ -52,14 +53,29 @@ export class Environment {
     this.hour=clock();
     this.mode='local';
     this.seed=seed;
-    this.target={...weatherPresets.breeze};
-    this.wind=1;this.cover=this.target.cover;
+    this.target={...weatherPresets.breeze,direction:null};
+    this.wind=1;this.cover=this.target.cover;this.rain=0;
+    this.wetness=0;this.direction=1;this.windDistance=0;
     this.elapsed=this.travel=this.treeTime=this.waterTime=0;
     this.update(0);
   }
-  setWeather({wind=this.target.wind,cover=this.target.cover}){
-    if(!Number.isFinite(wind)||!Number.isFinite(cover))throw new TypeError('Invalid weather');
-    this.target={wind:clamp(wind,0,1.6),cover:clamp(cover)};
+  setWeather({wind=this.target.wind,cover=this.target.cover,rain=this.target.rain,direction=this.target.direction}){
+    if(![wind,cover,rain].every(Number.isFinite)||!(direction===null||Number.isFinite(direction)))
+      throw new TypeError('Invalid weather');
+    this.target={wind:clamp(wind,0,1.6),cover:clamp(cover),rain:clamp(rain),
+      direction:direction===null?null:clamp(direction,-1,1)};
+  }
+  setAutomatic(enabled,immediate=false){
+    this.automatic=enabled;
+    this.weatherDue=this.elapsed+(immediate?0:45+45*noise(this.elapsed,this.seed));
+  }
+  changeWeather(){
+    // Independent of the catch lottery. Don't repeat the current preset.
+    const choices=Object.values(weatherPresets).filter(p=>
+      p.wind!==this.target.wind||p.cover!==this.target.cover||p.rain!==this.target.rain);
+    const index=Math.floor(noise(this.elapsed,this.seed+27)*choices.length);
+    this.setWeather(choices[index]);
+    this.setAutomatic(true);
   }
   setTime(mode,hour=this.hour,duration=2.25){
     if(mode==='local')hour=this.clock();
@@ -69,6 +85,7 @@ export class Environment {
     if(!this.blend)this.hour=wrap(hour);
   }
   update(dt){
+    if(this.automatic&&this.elapsed+dt>=this.weatherDue)this.changeWeather();
     if(this.blend){
       const b=this.blend;b.elapsed+=dt;
       this.hour=wrap(b.start+b.delta*smooth(0,b.duration,b.elapsed));
@@ -80,10 +97,27 @@ export class Environment {
     // bends the cloud trajectory continuously, even after a long session.
     this.wind=mix(this.wind,this.target.wind,-Math.expm1(-dt/1.4));
     this.cover=mix(this.cover,this.target.cover,-Math.expm1(-dt/2.6));
+    // Clouds build before the first drops. Wind, lighting and rainfall can
+    // reverse mid-transition without restarting the simulation clock.
+    const amount=this.target.rain*smooth(.61,.83,this.cover);
+    this.rain=mix(this.rain,amount,-Math.expm1(-dt/(amount>this.rain?1.12:.58)));
+    if(amount===0&&this.rain<.001)this.rain=0;
+    // Water remains on the tackle after the shower has passed.
+    this.wetness=mix(this.wetness,this.rain,-Math.expm1(-dt/(this.rain>this.wetness?1.65:6.5)));
+    if(!this.rain&&this.wetness<.005)this.wetness=0;
     this.elapsed+=dt;
     const gust=.72+.49*noise(this.elapsed*.27,this.seed)+.18*(noise(this.elapsed*.71,this.seed+13)-.5);
     this.breeze=this.wind*gust;
-    this.travel+=dt*this.wind*(.8+.2*gust);
+    // Screen-right is positive. The weather front veers as the rain builds.
+    // A forced heading is for art review and deterministic comparisons only.
+    const phase=this.seed*.17;
+    const heading=Math.sin(.258*this.elapsed+phase+1.2)+.23*Math.sin(.54*this.elapsed+phase*.63);
+    const desired=this.target.direction??mix(1,clamp(heading*1.24,-1,1),this.rain);
+    this.direction=mix(this.direction,desired,-Math.expm1(-dt/.68));
+    const previous=this.crosswind;
+    this.crosswind=this.breeze*this.direction;
+    this.windDistance+=dt*((previous??this.crosswind)+this.crosswind)*.5;
+    this.travel+=dt*this.wind*(.8+.2*gust)*this.direction;
     this.treeTime+=dt*(.65+.35*this.wind);
     this.waterTime+=dt*(.58+.42*this.breeze);
     return this;

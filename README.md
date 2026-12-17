@@ -2,7 +2,7 @@
 
 CrimpQuest 是一个面向攀岩者的 DIY 蓝牙测力与训练项目。拉动指力块时，测力器把拉力变化实时传到手机。除了看峰值，我们还想让训练者知道，**一次计划持续 10 秒的发力，有几秒稳在目标范围内？**
 
-现有 ESP32 原型已在手机 App 上显示实时拉力曲线。下图展示后续的训练设计，iOS 和网页游戏共用一份训练计划，按相同规则评价每次发力。
+现有 ESP32 原型已在手机 App 与桌面 Chrome 上显示实时拉力。[Grip Fishing Demo v1.0](web/grip-fishing/README.md) 可模拟控力、回放 CSV 或连接原型，完成一轮 F80 间歇训练。iOS 与网页的联合验收仍在进行。
 
 [复现原型](#复现原型) · [项目进度](PROJECT_STATE.md) · [训练与游戏设计](docs/planning/CrimpQuest-Training-and-Games.md) · [硬件设计](hardware/)
 
@@ -20,9 +20,9 @@ CrimpQuest 是一个面向攀岩者的 DIY 蓝牙测力与训练项目。拉动�
 
 | 方向 | 当前进展 | 下一步 |
 | --- | --- | --- |
-| 面包板原型 | ESP32、CS1237 与 S 型传感器已完成采集和蓝牙联调 | 校准并记录零漂，分别验证 Tindeq 和 Frez 的连续训练表现 |
-| [便携硬件](governance/decisions/D0002.md) | 已有[三维拆解草案](hardware/Phase2/view.html)，拟采用 XIAO nRF52840 Sense、无排针 CS1237、小型 S 型传感器和可充电锂电池 | 复核受力对称性、螺母与主锁空间，移植固件，验证 PCB 与 3D 打印外壳的装配 |
-| [iOS 与网页游戏](governance/decisions/D0003.md) | [Grip Fishing v0.7](web/grip-fishing/README.md) 已支持模拟控力、离线回放和 MVP 蓝牙适配，当前使用演示规则 | 验证 MVP 真机接入，收到微观任务后用同一段拉力数据核对两端结果 |
+| 面包板原型 | ESP32 优化 BLE 分包和拥塞处理。桌面 Chrome 直连 257.6 秒，实测 204.89 Hz，未观察到丢包 | 补测 10 分钟连续采集、断连恢复、标定、零漂和 Frez 兼容性 |
+| [便携硬件](governance/decisions/D0002.md) | [R02 前后分仓模型](hardware/Phase2/r02/README.md) 支持受力轴、线束、主锁及[整机三视图](hardware/Phase2/r02/R02-assembly.svg)查看 | 核实 300 g 测力芯与占位尺寸的差异，对比 38 mm 和 36 mm 两档装配空间 |
+| [iOS 与网页游戏](governance/decisions/D0003.md) | 网页已按 F80 样例验证掉力提示与提前结束，支持按组起鱼、整轮结算和独立纯玩模式 | 用同一段录制核对两端分段、均值、峰值和结束原因 |
 
 ## 复现原型
 
