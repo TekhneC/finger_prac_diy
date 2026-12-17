@@ -557,7 +557,7 @@ class _TrainingPageState extends State<TrainingPage>
       ],
     ]..sort((a, b) => (a['atMs'] as int).compareTo(b['atMs']));
     return description.replay(
-      Samples.decode(bytes).map((p) => (p.$1 ~/ 1000, p.$2)),
+      Samples.reportReadings(bytes),
       actions: events,
       stopMs: s?.now ?? demo!.n * 100,
     );
