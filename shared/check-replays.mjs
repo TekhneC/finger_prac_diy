@@ -1,20 +1,29 @@
-// Run from any working directory. No hardware or npm packages needed.
+// Check the Dart implementation against the shared fixtures, without a web client.
+import assert from 'node:assert/strict';
 import {execFileSync} from 'node:child_process';
-import {fileURLToPath} from 'node:url';
-import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {readFileSync} from 'node:fs';
 
-const root=fileURLToPath(new URL('../',import.meta.url));
-const tmp=mkdtempSync(join(tmpdir(),'cq-replay-'));
-try {
-  const reports=join(tmp,'reports.json');
-  const data=execFileSync('dart',['tool/replay.dart'],{cwd:join(root,'flutter_application'),maxBuffer:8*1024*1024});
-  writeFileSync(reports,data);
-  execFileSync(process.execPath,['--test','tests/core.test.mjs','tests/session.test.mjs'],{
-    cwd:join(root,'web/grip-fishing'),stdio:'inherit',env:{...process.env,CQ_DART_REPORTS:reports}
-  });
-  console.log('Matched complete Dart and JS reports:',Object.keys(JSON.parse(data)).length);
-} finally {
-  rmSync(tmp,{recursive:true,force:true});
+const read = file => JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8'));
+const reports = JSON.parse(execFileSync('dart', ['tool/replay.dart'], {
+  cwd: new URL('../flutter_application/', import.meta.url),
+  encoding: 'utf8',
+  maxBuffer: 8 * 1024 * 1024,
+}));
+const sessions = read('replays/sessions.json');
+assert.deepEqual(Object.keys(reports).sort(), sessions.map(c => c.name).sort());
+
+function check(actual, expected, name) {
+  for (const [key, value] of Object.entries(expected)) {
+    assert.deepEqual(actual[key], value, name + '.' + key);
+  }
 }
+
+for (const {name, expect, checks} of sessions) {
+  const report = reports[name];
+  assert.equal(report.schema, 'cq.report/1', name);
+  check(report, expect, name);
+  for (const [i, fields] of Object.entries(checks ?? {})) {
+    check(report.pulls[i], fields, name + '.pulls.' + i);
+  }
+}
+console.log('Dart session fixtures passed:', sessions.length);
