@@ -3,11 +3,16 @@ import 'short_pull.dart';
 
 import 'dart:math' as math;
 
-// Deterministic 100 ms samples for the offline preview only.
+// 100 ms display ticks. Hardware provides measured values for each tick.
 class Demo {
-  Demo(this.mode, this.target, this.hand, {LightPlan? plan})
-    : light = mode == "light" ? plan ?? LightPlan(hand, false, {}) : null,
-      short = mode == 'short' ? ShortPull() : null;
+  Demo(
+    this.mode,
+    this.target,
+    this.hand, {
+    LightPlan? plan,
+    Map<String, double> shortMaxima = const {},
+  }) : light = mode == "light" ? plan ?? LightPlan(hand, false, {}) : null,
+       short = mode == 'short' ? ShortPull(shortMaxima) : null;
   final LightPlan? light;
   final ShortPull? short;
   final String mode, hand;
@@ -18,16 +23,20 @@ class Demo {
   bool done = false;
   String phase = '发力', result = '';
   double force = 0;
-  void advance(int ms, {void Function(int, double)? onSample}) {
+  void advance(
+    int ms, {
+    double? measured,
+    void Function(int, double)? onSample,
+  }) {
     while (!done && n < ms ~/ 100) {
       final i = n++;
       final wave = math.sin(i / 5);
       switch (mode) {
         case 'live':
           phase = '实时测力';
-          force = 120 + 80 * wave;
+          force = measured ?? (120 + 80 * wave);
         case 'mvc':
-          force = math.min(300.0, i * 8.0) + wave * 3;
+          force = measured ?? (math.min(300.0, i * 8.0) + wave * 3);
           if (n == 60) {
             result = '峰值 ${math.max(force, trace.reduce(math.max)).round()} N';
           }
@@ -55,7 +64,8 @@ class Demo {
           if (n == 230) result = '维持 20 秒 · 目标 ${target.round()} N';
         case 'light':
           final l = light!;
-          force = l.tick(i, wave);
+          if (i % l.cycle == 0) trace.clear();
+          force = l.tick(i, wave, forceN: measured);
           phase = l.phase;
           if (l.records.length > pulls.length) {
             pulls.add(l.records.last['meanN'] as double);
@@ -83,10 +93,12 @@ class Demo {
 
         case 'short':
           final p = short!;
+          if (i * 100 == p.start) trace.clear();
           force = p.tick(
             (hand, t) =>
+                measured ??
                 (hand == '右手' ? 290 : 280) * math.min(1.0, (t + 100) / 1000) +
-                wave * 3,
+                    wave * 3,
           );
           phase = '${p.label} · ${p.phase}';
           if (p.attempts.length > pulls.length) pulls.add(p.peak);

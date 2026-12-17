@@ -1,0 +1,101 @@
+{
+  "version": "0.1",
+  "status": "experimental",
+  "stretchSec": 180,
+  "warmup": {
+    "prepareSec": 20,
+    "steps": [
+      {"pullSec": 10, "restSec": 6, "targetPct": 30, "shortMvcPct": 30},
+      {"pullSec": 10, "restSec": 6, "targetPct": 50, "shortMvcPct": 50},
+      {"pullSec": 10, "restSec": 36, "targetPct": 70, "shortMvcPct": 70},
+      {"pullSec": 5, "restSec": 30, "targetPct": 85, "shortMvcPct": 75},
+      {"pullSec": 5, "restSec": 42, "targetPct": 100, "shortMvcPct": 80}
+    ]
+  },
+  "short": {
+    "lowerPct": 85,
+    "mode": "round",
+    "pullMs": 6000,
+    "periodMs": 180000,
+    "leftOffsetMs": 20000,
+    "setRestMs": 300000,
+    "repetitions": 6,
+    "sets": 2,
+    "first": "右手",
+    "dual": true
+  },
+  "light": {
+    "referencePct": 40,
+    "upperPct": 50,
+    "mode": "grip",
+    "pullMs": 10000,
+    "restMs": 20000,
+    "switchMs": 5000,
+    "first": "右手",
+    "dual": true,
+    "stages": [
+      [
+        "四指半扣",
+        6
+      ],
+      [
+        "三指开放握",
+        6
+      ],
+      [
+        "食指＋中指开放握",
+        2
+      ],
+      [
+        "中指＋无名指开放握",
+        2
+      ],
+      [
+        "食指＋中指半扣",
+        2
+      ],
+      [
+        "中指＋无名指半扣",
+        2
+      ]
+    ]
+  },
+  "maxGapMs": 500,
+  "F80": {
+    "targetPct": 80,
+    "lowerPct": 75,
+    "upperPct": 85,
+    "rampMs": 1500,
+    "pullMs": 10000,
+    "restMs": 6000,
+    "floorPct": 70,
+    "warningMs": 1000,
+    "mode": "set",
+    "first": "右手",
+    "dual": true,
+    "sets": 3,
+    "repetitions": 12,
+    "setRestMs": 480000,
+    "switchMs": 15000,
+    "sharedRestMs": 0
+  },
+  "F60": {
+    "targetPct": 60,
+    "lowerPct": 55,
+    "upperPct": 65,
+    "rampMs": 1500,
+    "pullMs": 10000,
+    "restMs": 6000,
+    "mode": "set",
+    "first": "右手",
+    "dual": true,
+    "sets": 2,
+    "repetitions": 24,
+    "setRestMs": 360000,
+    "switchMs": 15000,
+    "sharedRestMs": 60000
+  },
+  "schema": "cq.task/1",
+  "newtonsPerKg": 9.80665,
+  "csvGapUs": 250000
+}

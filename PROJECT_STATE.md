@@ -1,14 +1,15 @@
 # CrimpQuest 项目状态
 
-更新于 2026-12-17 · [Grip Fishing Demo v1.0](web/grip-fishing/README.md) 已接入 F80，支持一组一条鱼和整轮结算。ESP32 MVP 已完成桌面 Chrome 短时联调，[Phase 2 R02](hardware/Phase2/r02/README.md) 进入结构评审。当前只使用拉力和时间，Phase 2 完成后再研究 IMU。分工见 [D0003](governance/decisions/D0003.md)。
+更新于 2026-12-17 · [Grip Fishing Demo v1.0](web/grip-fishing/README.md) 已接入 F80，支持一组一条鱼和整轮结算。Flutter 已接入 iOS BLE 测力和训练复盘，[Dart 离线核对](shared/README.md#离线核对记录)覆盖 15 份正式报告及 8 份[训练阶段回放](shared/TRAINING_FLOW.md)。双端复核与 iOS 真机验收仍待完成。ESP32 MVP 已完成桌面 Chrome 短时联调，[Phase 2 R02](hardware/Phase2/r02/README.md) 进入结构评审。当前只使用拉力和时间，Phase 2 完成后再研究 IMU。分工见 [D0003](governance/decisions/D0003.md)。
 
 | 工作线 | 已有证据 | 下一步 |
 |---|---|---|
 | ESP32 原型 | ESP32 30Pin、CS1237 与 S 型传感器已在 App 和网页出数。[供桥修复](docs/DEBUG_LOG_2026-12-06.md)后，固件增加自适应分包与拥塞控制。手机 Tindeq App 可连接 | 校准、记录零漂，补测 10 分钟连续采集、去皮、断连恢复与 Frez 兼容性，保存首份真机回放 |
 | Phase 2 硬件 · 项目负责人 | [R02 中轴分仓](hardware/Phase2/r02/README.md) 将测力芯居中，前置电路板、后置电池。交互模型支持拆装、走线、受力轴、主锁及单件尺寸对比，可导出[整机三视图](hardware/Phase2/r02/R02-assembly.svg)。38 mm 基准和 36 mm 减薄方案均为候选 | 测力芯 300 g 与占位尺寸不匹配。按 [E0002](governance/explorations/E0002.md) 核实型号、尺寸、称量范围和接触点，先做非承载试装 |
 | 网页 · 项目负责人 | [Demo v1.0](web/grip-fishing/README.md) 支持计划内 F80 与纯玩，次间休息保留同一条鱼，按手别计时。整轮展示全部渔获、总重与拉力评价，支持 CSV 和 JSON 导出。新增鱼体差异、随机天气和雨声 | 真机复测长任务、断连恢复与视听提示。用[独立探针](web/grip-fishing/tools/ble-probe.html)区分传输间隔与渲染卡顿 |
-| 训练设计与双端核对 | [四种训练规则](docs/APP_TRAINING_FEATURES.md)已整理。网页通过 [F80 合成样例](web/grip-fishing/tests/F80-300N.csv)回放，结果符合 [Flutter 样例预期](docs/TRAINING_TASK_AND_IOS.md#f80)。18.5 秒确认提前结束后保留两条记录，完整完成 1 次，均值分别为 240 N、200 N | 按 [E0004](governance/explorations/E0004.md) 对照实际导出结果，补测非等间隔输入、信号中断和末组提前结束 |
-| iOS · 合作者 | [Flutter 原型](flutter_application/lib/main.dart)支持模拟训练、[测力测试](docs/APP_TEST_FEATURES.md)与[本地记录和 PB](docs/APP_STORAGE.md)。[共享评价](https://github.com/TekhneC/finger_prac_diy/pull/7)、[BLE 与复盘](https://github.com/TekhneC/finger_prac_diy/pull/8)、[热身与拉伸](https://github.com/TekhneC/finger_prac_diy/pull/9)及[入口整合](https://github.com/TekhneC/finger_prac_diy/pull/6)分批评审中 | 轮用 MVP 验证 iOS 采集、去皮与重连，交换真机录制 |
+| 训练设计 · 合作者 | [四种训练规则](docs/APP_TRAINING_FEATURES.md)已整理。[F80 微观任务](docs/TRAINING_TASK_AND_IOS.md#f80)及共享回放样例含输入和预期结果，Dart 已实现离线评价 | 已核对目标带边界、缺测、提前结束和完成状态。下一步确定首项能力基线、周期目标及复评纳入规则 |
+| 双端核对 | 网页通过 [F80 合成样例](web/grip-fishing/tests/F80-300N.csv)回放，结果符合 [Flutter 样例预期](docs/TRAINING_TASK_AND_IOS.md#f80)。18.5 秒确认提前结束后保留两条记录，完整完成 1 次，均值分别为 240 N、200 N | 按 [E0004](governance/explorations/E0004.md) 对照实际导出结果，补测非等间隔输入、信号中断和末组提前结束 |
+| iOS · 合作者 | [Flutter 原型](flutter_application/lib/main.dart)支持模拟与 BLE 实测输入、四种训练、[测力测试](docs/APP_TEST_FEATURES.md)、专项热身、拉伸计时、训练记录与复盘、PB、CSV 导出。[入口整合](https://github.com/TekhneC/finger_prac_diy/pull/6)仍在评审中。协议和存储细节见[记录说明](docs/APP_STORAGE.md) | BLE 代码已接入，**不代表真机验收通过**。验证去皮判据、采样率/延迟、断连恢复和长时间采集，与网页交换真机录制并复核报告。技术选型记录见 [E0004](governance/explorations/E0004.md) |
 | 训练附件 | [扁带和指力块已购并试拉](governance/decisions/D0002.md)，现用 [Purcell Prusik（可调普鲁士绳环）](governance/explorations/E0003.md) 调节握持高度 | 验证脚踏稳定性、调节范围、绳环滑移及整套连接的承载可靠性 |
 
 ## ESP32 与桌面 Chrome 联调

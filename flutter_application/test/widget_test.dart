@@ -56,8 +56,18 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('保存并返回'));
     await tester.pumpAndSettle();
+    expect(find.text('训练后拉伸'), findsOneWidget);
+    final before = (await TrainingLog.readAll()).single;
+    await tester.tap(find.text('跳过拉伸'));
+    await tester.pumpAndSettle();
     expect(find.text('测试与训练'), findsOneWidget);
-    expect((await TrainingLog.readAll()).single['task']['protocol'], 'light');
+    final saved = (await TrainingLog.readAll()).single;
+    expect(saved, before);
+    expect(saved['task']['protocol'], 'light');
+    expect(saved['report']['schema'], 'cq.report/1');
+    expect(saved['report']['task']['id'], 'light');
+    expect(saved['report']['status'], 'partial');
+    expect(saved['report']['elapsedMs'], saved['elapsedMs']);
   });
 
   testWidgets('All seven visible projects fit and swipe left to return', (
