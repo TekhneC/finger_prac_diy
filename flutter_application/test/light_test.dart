@@ -5,6 +5,43 @@ import 'package:flutter_application/training_app.dart';
 import 'package:cupertino_ui/cupertino_ui.dart';
 
 void main() {
+  test('manual stop keeps partial above-limit time only once', () {
+    final plan = LightPlan('右手', false, {'右手': 200});
+    plan.tick(0, 0, forceN: 110);
+    plan.tick(1, 0, forceN: 100);
+    plan.finish();
+    plan.finish();
+    expect(plan.records.single['aboveMs'], 100);
+    expect(plan.records.single['durationMs'], 200);
+    expect(plan.records.single['meanN'], 105);
+    expect(plan.records.single['interrupted'], true);
+  });
+  test('light has only a strict upper alert and keeps the 40% cue', () {
+    final plan = LightPlan('右手', true, {'右手': 200});
+    expect(plan.reference, 80);
+    expect(plan.upperN, 100);
+    expect(plan.snapshot['upperPct'], 50);
+    for (int i = 0; i < 100; i++) {
+      plan.tick(
+        i,
+        0,
+        forceN: i < 2
+            ? 101
+            : i == 2
+            ? 100
+            : 0,
+      );
+      expect(plan.overLimit, i < 2);
+    }
+    expect(plan.records.single['aboveMs'], 200);
+    expect(plan.records.single.containsKey('lowerN'), false);
+    for (int i = 100; i < 250; i++) {
+      plan.tick(i, 0, forceN: 200);
+      expect(plan.overLimit, false);
+    }
+    expect(plan.upperN, isNull);
+    expect(plan.records.last.containsKey('aboveMs'), false);
+  });
   test('final light pull freezes grip and exposes separate switch timing', () {
     for (final dual in [false, true]) {
       final plan = LightPlan('右手', dual, {});

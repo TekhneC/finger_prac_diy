@@ -1,0 +1,26 @@
+[
+  {
+    "name": "F80 inclusive edges and irregular spacing",
+    "id": "F80", "mvcN": 300, "endMs": 3000,
+    "samples": [[1000,100],[1500,225],[1800,255],[2200,256],[2700,224]],
+    "expected": {"inBandMs":700,"aboveMs":500,"belowMs":300,"missingMs":0,"firstWarningMs":null}
+  },
+  {
+    "name": "F80 gap breaks warning streak",
+    "id": "F80", "mvcN": 300, "endMs": 3600,
+    "samples": [[1500,200],[2100,200],[2600,200],[3100,200],[3200,210],[3400,240]],
+    "expected": {"inBandMs":200,"aboveMs":0,"belowMs":1300,"missingMs":600,"firstWarningMs":3100}
+  },
+  {
+    "name": "F60 no fatigue warning",
+    "id": "F60", "mvcN": 200, "endMs": 4000,
+    "samples": [[1500,100],[2000,100],[2500,100],[3000,110],[3500,130]],
+    "expected": {"inBandMs":1000,"aboveMs":0,"belowMs":1500,"missingMs":0,"firstWarningMs":null}
+  },
+  {
+    "name": "F60 no valid hold samples",
+    "id": "F60", "mvcN": 200, "endMs": 10000,
+    "samples": [[100,50]],
+    "expected": {"inBandMs":0,"aboveMs":0,"belowMs":0,"missingMs":8500,"firstWarningMs":null}
+  }
+]

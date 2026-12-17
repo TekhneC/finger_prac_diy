@@ -5,9 +5,14 @@ import 'dart:math' as math;
 
 // Deterministic 100 ms samples for the offline preview only.
 class Demo {
-  Demo(this.mode, this.target, this.hand, {LightPlan? plan})
-    : light = mode == "light" ? plan ?? LightPlan(hand, false, {}) : null,
-      short = mode == 'short' ? ShortPull() : null;
+  Demo(
+    this.mode,
+    this.target,
+    this.hand, {
+    LightPlan? plan,
+    Map<String, double> shortMaxima = const {},
+  }) : light = mode == "light" ? plan ?? LightPlan(hand, false, {}) : null,
+       short = mode == 'short' ? ShortPull(shortMaxima) : null;
   final LightPlan? light;
   final ShortPull? short;
   final String mode, hand;
@@ -55,6 +60,7 @@ class Demo {
           if (n == 230) result = '维持 20 秒 · 目标 ${target.round()} N';
         case 'light':
           final l = light!;
+          if (i % l.cycle == 0) trace.clear();
           force = l.tick(i, wave);
           phase = l.phase;
           if (l.records.length > pulls.length) {
@@ -83,6 +89,7 @@ class Demo {
 
         case 'short':
           final p = short!;
+          if (i * 100 == p.start) trace.clear();
           force = p.tick(
             (hand, t) =>
                 (hand == '右手' ? 290 : 280) * math.min(1.0, (t + 100) / 1000) +

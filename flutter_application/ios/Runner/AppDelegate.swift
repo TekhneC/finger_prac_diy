@@ -45,6 +45,8 @@ extension AppDelegate: UIDocumentPickerDelegate {
         result(FlutterError(code: "write", message: "Backup failed", details: nil))
         return
       }
+    } else if call.method == "importCsv" {
+      picker = UIDocumentPickerViewController(forOpeningContentTypes: [.commaSeparatedText, .plainText], asCopy: true)
     } else if call.method == "import" {
       picker = UIDocumentPickerViewController(forOpeningContentTypes: [.json], asCopy: true)
     } else {

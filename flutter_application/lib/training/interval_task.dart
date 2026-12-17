@@ -1,3 +1,5 @@
+import 'interval_protocol.dart';
+
 /// A force-only interval task. Times are monotonic session milliseconds,
 /// force values are newtons. A caller supplies timestamped measurements.
 enum TrainingPhase { pull, recovery, sharedRest, betweenSets, finished }
@@ -9,13 +11,18 @@ class IntervalTask {
     required this.edgeMm,
     required this.maximumN,
     this.otherMaximumN,
-    this.intensity = .8,
-    this.pullMs = 10000,
-    this.restMs = 6000,
-    this.setRestMs = 480000,
-    this.repetitions = 12,
-    this.sets = 3,
-  }) {
+    double intensity = .8,
+    int? pullMs,
+    int? restMs,
+    int? setRestMs,
+    int? repetitions,
+    int? sets,
+  }) : rules = intensity == .6 ? IntervalProtocol.f60 : IntervalProtocol.f80 {
+    this.setRestMs = setRestMs ?? rules.setRestMs;
+    this.repetitions = repetitions ?? rules.repetitions;
+    this.sets = sets ?? rules.sets;
+    this.pullMs = pullMs ?? rules.pullMs;
+    this.restMs = restMs ?? rules.restMs;
     if (otherMaximumN != null &&
         (!otherMaximumN!.isFinite ||
             otherMaximumN! <= 0 ||
@@ -26,29 +33,33 @@ class IntervalTask {
         maximumN <= 0 ||
         edgeMm <= 0 ||
         (intensity != .6 && intensity != .8) ||
-        pullMs <= 0 ||
-        restMs < 0 ||
-        setRestMs < 0 ||
-        repetitions < 1 ||
-        sets < 1) {
+        this.pullMs <= 0 ||
+        this.restMs < 0 ||
+        this.setRestMs < 0 ||
+        this.repetitions < 1 ||
+        this.sets < 1) {
       throw ArgumentError('Invalid interval task parameters');
     }
   }
 
-  int get sharedRestMs => alternating && intensity == .6 ? 60000 : 0;
-  static const switchMs = 15000;
+  int get sharedRestMs => alternating ? rules.sharedRestMs : 0;
+  int get switchMs => rules.switchMs;
   final double? otherMaximumN;
   bool get alternating => otherMaximumN != null;
   String get otherHand => hand == '右手' ? '左手' : '右手';
   String get label => alternating ? '$hand → $otherHand' : hand;
   final String hand, grip;
-  final int edgeMm, pullMs, restMs, setRestMs, repetitions, sets;
-  final double maximumN, intensity;
-  double get targetN => maximumN * intensity;
-  double? get fatigueFloorN => intensity == .8 ? maximumN * .7 : null;
+  late final int pullMs, restMs;
+  final IntervalProtocol rules;
+  final int edgeMm;
+  late final int setRestMs, repetitions, sets;
+  final double maximumN;
+  double get targetN => rules.band(maximumN).target;
+  double? get fatigueFloorN => rules.band(maximumN).floor;
 
   Map<String, Object> toJson() => {
-    'protocol': intensity == .8 ? 'F80-platform-v1' : 'F60-platform-v1',
+    'protocol': '${rules.id}-platform-v1',
+    'evaluation': {...rules.snapshot(), 'pullMs': pullMs, 'restMs': restMs},
     'hand': label,
     if (alternating) ...{
       'firstHand': hand,
@@ -56,7 +67,7 @@ class IntervalTask {
       'switchMs': switchMs,
       'sharedRestMs': sharedRestMs,
       'alternating': true,
-      'targetsN': {hand: targetN, otherHand: otherMaximumN! * intensity},
+      'targetsN': {hand: targetN, otherHand: rules.band(otherMaximumN!).target},
     },
     'grip': grip,
     'edgeMm': edgeMm,
@@ -79,7 +90,7 @@ class IntervalSession {
   String? endReason;
   double _sum = 0, _peak = 0;
   int _count = 0;
-  int? _lowSince, _lastSample;
+  PullEvaluation _evaluation = PullEvaluation();
   bool lowForce = false;
 
   bool _second = false;
@@ -92,12 +103,14 @@ class IntervalSession {
       canSkipSharedRest ? remainingMs.clamp(0, _wait - _requiredRest) : 0;
   String get hand => _second ? task.otherHand : task.hand;
   double get maximumN => _second ? task.otherMaximumN! : task.maximumN;
-  double get targetN => maximumN * task.intensity;
-  double? get floorN => task.intensity == .8 ? maximumN * .7 : null;
+  ForceBand get band => task.rules.band(maximumN);
+  ForceBand? get activeBand => phase == TrainingPhase.pull ? band : null;
+  double get targetN => band.target;
+  double? get floorN => band.floor;
   bool get switching =>
       task.alternating &&
       phase == TrainingPhase.betweenSets &&
-      remainingMs <= IntervalTask.switchMs;
+      remainingMs <= task.switchMs;
   int get duration => switch (phase) {
     TrainingPhase.pull => task.pullMs,
     TrainingPhase.recovery => task.restMs,
@@ -114,6 +127,7 @@ class IntervalSession {
       'startMs': phaseStart,
       'targetN': targetN,
       'floorN': floorN,
+      ..._evaluation.finish(end, phaseStart, task.rules, band),
       'set': set,
       'rep': rep,
       'durationMs': end - phaseStart,
@@ -123,7 +137,7 @@ class IntervalSession {
     });
     _sum = _peak = 0;
     _count = 0;
-    _lastSample = _lowSince = null;
+    _evaluation = PullEvaluation();
     lowForce = false;
   }
 
@@ -163,7 +177,7 @@ class IntervalSession {
 
   void _waitForHand(int t) {
     phaseStart = t;
-    final minWait = task.alternating ? IntervalTask.switchMs : 0;
+    final minWait = task.alternating ? task.switchMs : 0;
     final recovery = (_readyAt[hand] ?? t) - t;
     _wait = recovery > minWait ? recovery : minWait;
     phase = TrainingPhase.betweenSets;
@@ -172,6 +186,8 @@ class IntervalSession {
   void advance(int t) {
     if (t < now || phase == TrainingPhase.finished) return;
     now = t;
+    final last = _evaluation.lastMs;
+    if (last != null && t - last > task.rules.maxGapMs) lowForce = false;
     while (phase != TrainingPhase.finished && t >= phaseStart + duration) {
       final boundary = phaseStart + duration;
       switch (phase) {
@@ -196,22 +212,13 @@ class IntervalSession {
   }
 
   void sample(int t, double forceN) {
-    if (!forceN.isFinite || t < now || t == _lastSample) return;
+    if (!forceN.isFinite || t < now || t == _evaluation.lastMs) return;
     advance(t);
     if (phase != TrainingPhase.pull) return;
     _sum += forceN;
     if (_count == 0 || forceN > _peak) _peak = forceN;
     _count++;
-    // Ignore ramp-up. Gaps in input cannot count as sustained low force.
-    final floor = floorN;
-    if (floor == null || t - phaseStart < 1500 || forceN >= floor) {
-      _lowSince = null;
-    } else {
-      if (_lastSample == null || t - _lastSample! > 500) _lowSince = null;
-      _lowSince ??= t;
-    }
-    lowForce = _lowSince != null && t - _lowSince! >= 1000;
-    _lastSample = t;
+    lowForce = _evaluation.sample(t, forceN, phaseStart, task.rules, band);
   }
 
   void endSet({int? atMs}) {

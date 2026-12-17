@@ -308,7 +308,7 @@ class _ProjectMark extends StatelessWidget {
       alignment: Alignment.center,
       child: project == Project.f80 || project == Project.f60
           ? Text(
-              project == Project.f80 ? '80%' : '60%',
+              '${(project == Project.f80 ? IntervalProtocol.f80 : IntervalProtocol.f60).targetPct}%',
               style: TextStyle(
                 color: fg,
                 fontSize: size * .34,
@@ -484,9 +484,18 @@ class _LiveMetrics extends StatelessWidget {
                   fontWeight: FontWeight.w600,
                 ),
               ),
+              if (s.activeBand case final b?)
+                Text(
+                  '${b.range} · ${s.now - s.phaseStart < s.task.rules.rampMs ? "起力" : switch (b.classify(force)) {
+                          "below" => "偏低",
+                          "above" => "偏高",
+                          _ => "达标",
+                        }}',
+                  style: const TextStyle(color: mint, fontSize: 13),
+                ),
               if (s.floorN != null)
                 Text(
-                  '结束阈值 ${s.floorN!.round()} N',
+                  '掉力提醒线 ${s.floorN!.round()} N',
                   style: const TextStyle(
                     color: Color(0xffc4dad1),
                     fontSize: 13,
@@ -607,7 +616,7 @@ class _LightField extends StatelessWidget {
               ? '请输入正数或留空'
               : value == null
               ? '按体感轻拉'
-              : '参考约 ${(value! * .4).toStringAsFixed(1)} N',
+              : '参考约 ${OneSidedRules.reference(value!).toStringAsFixed(1)} N',
           style: TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w500,

@@ -174,7 +174,10 @@ extension on _TrainingPageState {
           ],
         ),
         const SizedBox(height: 6),
-        const Text('按最大力的 40% 估算。留空时按体感轻拉。', style: caption),
+        Text(
+          '参考 ${OneSidedRules.lightReferencePct}% · 提示上限 ${OneSidedRules.lightUpperPct}%，不设下限。留空时按体感轻拉。',
+          style: caption,
+        ),
         const SizedBox(height: 16),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -186,7 +189,7 @@ extension on _TrainingPageState {
                 child: _LightField(
                   side: side,
                   controller: forHand(side),
-                  value: lightValue(side),
+                  value: baselineFor(side),
                   pb: best[side],
                   onChanged: editMax,
                 ),
@@ -260,6 +263,19 @@ extension on _TrainingPageState {
               _ => project.note,
             }, style: const TextStyle(fontSize: 15, height: 1.6, color: muted)),
             const SizedBox(height: 18),
+            if (short) ...[
+              Text(
+                '峰值参考下限 ${OneSidedRules.shortLowerPct}% · 不设上限，无需持续保持',
+                style: caption,
+              ),
+              for (final entry in shortBaselines.entries)
+                Text(
+                  '${entry.key}下限 ${OneSidedRules.lower(entry.value).toStringAsFixed(1)} N',
+                  style: caption,
+                ),
+              if (shortBaselines.length < 2)
+                const Text('无同条件基准的手只记录峰值。', style: caption),
+            ],
             if (!short)
               CupertinoSlidingSegmentedControl<String>(
                 groupValue: hand,
@@ -301,6 +317,11 @@ extension on _TrainingPageState {
             ),
             if (l != null)
               Text(l.cue, style: const TextStyle(color: CupertinoColors.white)),
+            if (l != null && l.overLimit && !d.done)
+              const Text(
+                '超过参考上限，请减力',
+                style: TextStyle(color: Color(0xffffad84)),
+              ),
             if (l?.grip == '三指开放握')
               const Text('食指、中指、无名指', style: TextStyle(color: mint)),
             if (l != null && l.reference == null)
@@ -336,9 +357,16 @@ extension on _TrainingPageState {
                   List.of(d.trace),
                   hold
                       ? d.target
-                      : l != null
+                      : l != null && !l.resting && !d.done
                       ? l.reference ?? 0
                       : 0,
+                  limit: d.done
+                      ? null
+                      : p?.pulling == true
+                      ? p!.lowerN
+                      : l?.resting == false
+                      ? l!.upperN
+                      : null,
                 ),
               ),
             ),
@@ -353,6 +381,14 @@ extension on _TrainingPageState {
               action('重新保存', saving ? null : () => persist()),
             link('返回列表', () => Navigator.pop(context)),
           ] else ...[
+            if (live)
+              link('CSV 拉力回放', () async {
+                final resume = clock.isRunning;
+                clock.stop();
+                await Navigator.of(context)
+                    .push(SessionRoute(const ReplayPage()));
+                if (mounted && resume && !paused) clock.start();
+              }),
             if (!live) action(paused ? '继续' : '暂停', togglePause),
             link(live ? "保存本次测力" : "结束并保存", () {
               finishCurrent();
@@ -362,12 +398,12 @@ extension on _TrainingPageState {
           if (l != null)
             for (final a in l.records.reversed)
               _ResultLine(
-                '${a["hand"]} · ${a["grip"]} · 第 ${a["rep"]} 次 · 平均 ${(a["meanN"] as double).round()} N',
+                '${a["hand"]} · ${a["grip"]} · 第 ${a["rep"]} 次 · 平均 ${(a["meanN"] as double).round()} N${_limitResult(a)}${a["interrupted"] == true ? " · 中止" : ""}',
               )
           else if (p != null)
             for (final a in p.attempts.reversed)
               _ResultLine(
-                '${a["set"]} 组 ${a["round"]} 轮 · ${a["hand"]} · 峰值 ${(a["peakN"] as double).round()} N',
+                '${a["set"]} 组 ${a["round"]} 轮 · ${a["hand"]} · 峰值 ${(a["peakN"] as double).round()} N${_limitResult(a)}',
               ),
         ],
       ],

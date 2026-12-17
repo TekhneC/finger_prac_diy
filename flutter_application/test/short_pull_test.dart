@@ -3,7 +3,21 @@ import 'package:flutter_application/training/short_pull.dart';
 import 'package:flutter_application/training/demo.dart';
 
 void main() {
-  test('no threshold, even zero force lasts six seconds', () {
+  test('85% is inclusive for a single peak and never shortens an attempt', () {
+    final p = ShortPull({'右手': 200, '左手': 300});
+    expect(p.parameters['lowerPct'], 85);
+    for (int i = 0; i < 260; i++) {
+      p.tick((_, ms) => ms == 100 ? 170 : 0);
+    }
+    expect(p.attempts.first['lowerN'], 170);
+    expect(p.attempts.first['met'], true);
+    expect(p.attempts.first['durationMs'], 6000);
+    expect(p.attempts.last['lowerN'], 255);
+    expect(p.attempts.last['met'], false);
+    expect(p.attempts.last.containsKey('upperN'), false);
+    expect(p.attempts.last['startMs'], 20000);
+  });
+  test('no baseline, even zero force lasts six seconds', () {
     final p = ShortPull();
     for (int i = 0; i < 59; i++) {
       p.tick((_, _) => 0);
