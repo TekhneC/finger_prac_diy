@@ -190,8 +190,8 @@ extension on _TrainingPageState {
                   side: side,
                   controller: forHand(side),
                   value: baselineFor(side),
-                  pb: best[side],
-                  onChanged: editMax,
+                  source: markText(side),
+                  onChanged: () => editMax(side),
                 ),
               ),
             ],
@@ -249,16 +249,16 @@ extension on _TrainingPageState {
         if (d == null) ...[
           panel([
             _Summary(project, project.note),
-            if (best.isNotEmpty)
+            if (pbLabel.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: Text(pbLabel, style: caption),
               ),
             Text(switch (project) {
-              Project.mvc => '固定姿势，逐渐拉到最大。演示 6 秒，完整测试自动更新模拟 PB，并同步到同条件训练。',
+              Project.mvc => '固定姿势，逐渐拉到最大。完整测试自动记录峰值，训练默认优先使用近 7 天最高值。',
               Project.rfd => '先稳定预拉，再快速发力。比较起力与 200 毫秒后的拉力。',
               Project.critical => '同一只手重复全力拉 24 轮，取最后 3 轮平均力的均值。',
-              Project.hold => '达到目标后计时。演示中持续低于目标的 90% 达 2 秒时结束。',
+              Project.hold => '达到目标后计时。持续低于目标的 90% 达 2 秒时结束。',
               Project.short => '每手全力发力 6 秒，记录峰值。右手先拉，换手 14 秒后左手开始。同手每 3 分钟一轮，6 轮 × 2 组，组间休息 5 分钟。',
               _ => project.note,
             }, style: const TextStyle(fontSize: 15, height: 1.6, color: muted)),
@@ -270,7 +270,7 @@ extension on _TrainingPageState {
               ),
               for (final entry in shortBaselines.entries)
                 Text(
-                  '${entry.key}下限 ${OneSidedRules.lower(entry.value).toStringAsFixed(1)} N',
+                  '${entry.key}下限 ${OneSidedRules.lower(entry.value).toStringAsFixed(1)} N · ${markText(entry.key)}',
                   style: caption,
                 ),
               if (shortBaselines.length < 2)
@@ -304,7 +304,7 @@ extension on _TrainingPageState {
             paused
                 ? '已暂停'
                 : d.done
-                ? '模拟结果'
+                ? (hardware ? '实测结果' : '模拟结果')
                 : d.phase,
           ),
           const SizedBox(height: 16),
@@ -324,7 +324,7 @@ extension on _TrainingPageState {
               ),
             if (l?.grip == '三指开放握')
               const Text('食指、中指、无名指', style: TextStyle(color: mint)),
-            if (l != null && l.reference == null)
+            if (!hardware && l != null && l.reference == null)
               const Text(
                 '模拟读数仅演示曲线，不作为目标',
                 style: TextStyle(color: mint, fontSize: 13),
@@ -376,6 +376,21 @@ extension on _TrainingPageState {
               Text(d.result, style: heading),
               const SizedBox(height: 6),
               Text(saveMessage ?? '正在保存…', style: caption),
+              if (project == Project.mvc && mvcSummary != null) ...[
+                Row(
+                  children: [
+                    const Expanded(child: Text('纳入训练基准')),
+                    CupertinoSwitch(
+                      value: includeTest,
+                      onChanged: saving ? null : changeMvcEligibility,
+                    ),
+                  ],
+                ),
+                Text(
+                  includeTest ? '按近 7 天最高值计算训练目标。' : '仅保留测试纪录，不用于训练目标。',
+                  style: caption,
+                ),
+              ],
             ]),
             if (saveMessage == '保存失败，可重试')
               action('重新保存', saving ? null : () => persist()),

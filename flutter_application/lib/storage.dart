@@ -11,7 +11,7 @@ typedef Json = Map<String, dynamic>;
 
 // CQ01, then little-endian elapsed microseconds and force in newtons.
 class Samples {
-  final _data = BytesBuilder(copy: false)..add(ascii.encode('CQ01'));
+  final _data = BytesBuilder()..add(ascii.encode('CQ01'));
   void add(int us, double force) {
     final b = ByteData(16)
       ..setInt64(0, us, Endian.little)
@@ -238,29 +238,73 @@ class Store {
     }
   }
 
+  DateTime? _measurementTime(Json row) {
+    final stamp = row['startedAtUtc'];
+    return (stamp is String ? DateTime.tryParse(stamp) : null) ??
+        DateTime.tryParse(row['startedAt'] ?? '');
+  }
+
   // PB decisions live with the original session so backup and restore are lossless.
-  Map<String, double> bests(
+  Map<String, HandRecords> recordsFor(
     String grip,
     int edge, {
     String source = 'simulated',
+    DateTime? now,
   }) {
-    final result = <String, double>{};
+    final time = now ?? DateTime.now();
+    final result = {
+      for (final h in ['右手', '左手']) h: HandRecords(),
+    };
     for (final r in db.select(
       "SELECT id,summary FROM sessions WHERE source=? AND grip=? AND edge=? AND (protocol='mvc' OR summary LIKE '%acceptedPB%')",
       [source, grip, edge],
     )) {
       final Json row = jsonDecode(r['summary']);
+      final at = _measurementTime(row);
+      if (at == null || at.isAfter(time)) continue;
       _recoverMvc(r['id'], row);
+      final mvc = row['task']['protocol'] == 'mvc';
       for (final e in sessionPeaks(row).entries) {
-        if (row['task']['protocol'] != 'mvc' &&
+        if (!mvc &&
             !(row['acceptedPB'] is List && row['acceptedPB'].contains(e.key))) {
           continue;
         }
-        if (e.value > (result[e.key] ?? 0)) result[e.key] = e.value;
+        final eligible =
+            !(row['recordOnly'] is List && row['recordOnly'].contains(e.key));
+        result[e.key]!.add(
+          ForceMark(e.value, at, mvc ? 'mvc' : 'training', sessionId: r['id']),
+          time,
+          eligible: eligible,
+        );
+      }
+    }
+    // Legacy manual values were entered in the simulator.
+    if (source == 'simulated') {
+      for (final entry in result.entries) {
+        final row = db.select(
+          'SELECT force,measured FROM baselines WHERE hand=? AND grip=? AND edge=? AND measured<=? ORDER BY measured DESC LIMIT 1',
+          [entry.key, grip, edge, time.microsecondsSinceEpoch],
+        ).firstOrNull;
+        if (row != null) {
+          entry.value.manual = ForceMark(
+            (row['force'] as num).toDouble(),
+            DateTime.fromMicrosecondsSinceEpoch(row['measured']),
+            'manual',
+          );
+        }
       }
     }
     return result;
   }
+
+  Map<String, double> bests(
+    String grip,
+    int edge, {
+    String source = 'simulated',
+  }) => {
+    for (final e in recordsFor(grip, edge, source: source).entries)
+      if (e.value.history case final mark?) e.key: mark.force,
+  };
 
   Json _record(int id) => jsonDecode(
     db.select('SELECT summary FROM sessions WHERE id=?', [
@@ -271,26 +315,67 @@ class Store {
     final row = _record(id);
     final task = row['task'];
     if (!trainingProtocols.contains(task['protocol'])) return [];
-    final pb = bests(task['grip'], task['edgeMm'], source: row['source']);
-    return [
-      for (final e in sessionPeaks(row).entries)
-        if (e.value > (pb[e.key] ?? 0) &&
-            !(row['declinedPB'] as List? ?? []).contains(e.key))
-          (
-            hand: e.key,
-            grip: task['grip'] as String,
-            edge: task['edgeMm'] as int,
-            force: e.value,
-            previous: pb[e.key],
-          ),
-    ];
+    final now = DateTime.now();
+    final at = _measurementTime(row);
+    if (at == null || at.isAfter(now)) return [];
+    final records = recordsFor(
+      task['grip'],
+      task['edgeMm'],
+      source: row['source'],
+      now: now,
+    );
+    final results = <Peak>[];
+    for (final e in sessionPeaks(row).entries) {
+      if ((row['declinedPB'] as List? ?? []).contains(e.key) ||
+          (row['acceptedPB'] as List? ?? []).contains(e.key)) {
+        continue;
+      }
+      final history = records[e.key]!.history?.force;
+      final week = records[e.key]!.week?.force;
+      final lifetime = e.value > (history ?? 0);
+      if (!lifetime &&
+          (now.difference(at) > const Duration(days: 7) ||
+              e.value <= (week ?? 0))) {
+        continue;
+      }
+      results.add((
+        hand: e.key,
+        grip: task['grip'] as String,
+        edge: task['edgeMm'] as int,
+        force: e.value,
+        previous: history,
+        previousWeek: week,
+        lifetime: lifetime,
+      ));
+    }
+    return results;
   }
 
-  void decide(int id, String hand, bool accept) {
+  void decide(int id, String hand, bool accept, {bool useForTraining = true}) {
     if (!candidates(id).any((p) => p.hand == hand)) return;
     final row = _record(id);
     final key = accept ? 'acceptedPB' : 'declinedPB';
     row[key] = [...?row[key] as List?, hand];
+    if (accept && !useForTraining) {
+      row['recordOnly'] = [...?row['recordOnly'] as List?, hand];
+    }
+    db.execute('UPDATE sessions SET summary=? WHERE id=?', [
+      jsonEncode(row),
+      id,
+    ]);
+  }
+
+  void includeMvc(int id, bool include) {
+    final row = _record(id);
+    final task = row['task'];
+    if (task['protocol'] != 'mvc' || row['mvcComplete'] != true) {
+      throw StateError('需要完整 MVC 测试');
+    }
+    if (include) {
+      row.remove('recordOnly');
+    } else {
+      row['recordOnly'] = [task['hand']];
+    }
     db.execute('UPDATE sessions SET summary=? WHERE id=?', [
       jsonEncode(row),
       id,

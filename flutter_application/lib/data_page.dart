@@ -166,15 +166,15 @@ class _DataPageState extends State<DataPage> {
 }
 
 class CurvePage extends StatefulWidget {
-  const CurvePage(this.id, {super.key});
-  final int id;
+  const CurvePage(this.row, {super.key});
+  final Fields row;
   @override
   State<CurvePage> createState() => _CurvePageState();
 }
 
 class _CurvePageState extends State<CurvePage> {
   late final data = TrainingLog.use(
-    (s) => Samples.decode(s.curve(widget.id).readAsBytesSync()).toList(),
+    (s) => Samples.decode(s.curve(widget.row['id']).readAsBytesSync()).toList(),
   );
   @override
   Widget build(BuildContext context) => CupertinoPageScaffold(
@@ -191,57 +191,268 @@ class _CurvePageState extends State<CurvePage> {
             return const Center(child: CupertinoActivityIndicator());
           }
           if (points.isEmpty) return const Center(child: Text('无采样'));
-          final peak = points.map((e) => e.$2).reduce(math.max);
-          return ListView(
-            padding: const EdgeInsets.all(18),
-            children: [
-              const Text('峰值拉力', style: caption),
-              Text(
-                '${peak.toStringAsFixed(1)} N',
-                style: const TextStyle(
-                  fontSize: 40,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              Text('${points.length} 个采样点', style: caption),
-              const SizedBox(height: 18),
-              Container(
-                decoration: BoxDecoration(
-                  color: ink,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                height: 240,
-                padding: const EdgeInsets.all(10),
-                child: CustomPaint(painter: _Timeline(points, peak)),
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  for (final t in [points.first.$1, points.last.$1])
-                    Text('${(t / 1e6).toStringAsFixed(2)} 秒'),
-                ],
-              ),
-            ],
-          );
+          return _ReviewCurve(points, widget.row);
         },
       ),
     ),
   );
 }
 
+class _ReviewCurve extends StatefulWidget {
+  const _ReviewCurve(this.points, this.row);
+  final List<Reading> points;
+  final Fields row;
+  @override
+  State<_ReviewCurve> createState() => _ReviewCurveState();
+}
+
+class _ReviewCurveState extends State<_ReviewCurve> {
+  late final points = widget.points;
+  late final pulls = (widget.row['report']?['pulls'] as List? ?? [])
+      .whereType<Fields>()
+      .toList();
+  late final peak = points.reduce((a, b) => a.$2 >= b.$2 ? a : b);
+  late final gap = widget.row['source'] == 'ble' ? ForceCsv.gapUs : 500000;
+  late final gaps = [
+    for (int i = 1; i < points.length; i++)
+      if (points[i].$1 - points[i - 1].$1 > gap) points[i - 1].$1,
+  ];
+  final scroll = ScrollController();
+  int cursor = 0;
+  Timer? timer;
+  String status = '';
+  @override
+  void dispose() {
+    scroll.dispose();
+    timer?.cancel();
+    super.dispose();
+  }
+
+  void seek(int us, {bool next = false}) {
+    int lo = 0, hi = points.length;
+    while (hi - lo > 1) {
+      final m = (lo + hi) ~/ 2;
+      if (points[m].$1 <= us) {
+        lo = m;
+      } else {
+        hi = m;
+      }
+    }
+    setState(() {
+      cursor = next && points[lo].$1 < us && hi < points.length ? hi : lo;
+      if (cursor == points.length - 1) {
+        timer?.cancel();
+        timer = null;
+      }
+    });
+  }
+
+  void play() {
+    if (timer != null) {
+      timer!.cancel();
+      setState(() => timer = null);
+      return;
+    }
+    if (cursor == points.length - 1) cursor = 0;
+    final start = points[cursor].$1;
+    final watch = WidgetsBinding.instance.samplingClock.stopwatch()..start();
+    setState(
+      () => timer = Timer.periodic(
+        const Duration(milliseconds: 50),
+        (_) => seek(start + watch.elapsedMicroseconds),
+      ),
+    );
+  }
+
+  Future<void> export() async {
+    try {
+      final text = await compute(curveCsv, points);
+      if (!mounted) return;
+      final ok = await _DataPageState.channel.invokeMethod<bool>(
+        'exportCsv',
+        text,
+      );
+      status = ok == true ? 'CSV 已导出' : '取消导出';
+    } catch (_) {
+      status = '导出失败，请检查可用空间';
+    }
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (us, n) = points[cursor];
+    final pull = pulls
+        .where(
+          (p) =>
+              p['startMs'] <= us ~/ 1000 &&
+              us ~/ 1000 < p['startMs'] + p['durationMs'],
+        )
+        .firstOrNull;
+    final missing =
+        cursor + 1 < points.length && points[cursor + 1].$1 - us > gap;
+    return ListView(
+      controller: scroll,
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text(
+          '${sourceLabel(widget.row["source"])} · ${points.length} 点 · ${gaps.length} 处缺口',
+          style: caption,
+        ),
+        Text(
+          '峰值 ${peak.$2.toStringAsFixed(1)} N · ${(peak.$1 / 1e6).toStringAsFixed(3)} s',
+          style: heading,
+        ),
+        if (points.length > 1) ...[
+          const SizedBox(height: 14),
+          Container(
+            color: ink,
+            height: 220,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                RepaintBoundary(
+                  child: CustomPaint(
+                    painter: _Timeline(
+                      points,
+                      peak.$2,
+                      gapUs: gap,
+                      pulls: pulls,
+                    ),
+                  ),
+                ),
+                Align(
+                  alignment: Alignment(
+                    2 *
+                            (us - points.first.$1) /
+                            math.max(1, points.last.$1 - points.first.$1) -
+                        1,
+                    0,
+                  ),
+                  child: Container(width: 2, color: paper),
+                ),
+              ],
+            ),
+          ),
+          CupertinoSlider(
+            value: us.toDouble(),
+            min: points.first.$1.toDouble(),
+            max: points.last.$1.toDouble(),
+            onChanged: (v) {
+              if (timer != null) play();
+              seek(v.round());
+            },
+          ),
+          Row(
+            children: [
+              CupertinoButton(
+                onPressed: play,
+                child: Text(timer == null ? '播放' : '暂停'),
+              ),
+              Expanded(
+                child: Text(
+                  '${(us / 1e6).toStringAsFixed(3)} s · ${n.toStringAsFixed(1)} N${missing ? " · 后续缺口" : ""}',
+                ),
+              ),
+              if (Platform.isIOS)
+                CupertinoButton(onPressed: export, child: const Text('导出 CSV')),
+            ],
+          ),
+          if (status.isNotEmpty) Text(status),
+        ],
+        if (pulls.isNotEmpty) ...[
+          const Text('绿色为实测或模拟拉力，蓝色为目标或参考范围，橙线为单侧限值。', style: caption),
+          Text(
+            pull == null
+                ? '休息或换手'
+                : '${pull["hand"]} · 第 ${pull["rep"]} 次  ${[
+                    for (final k in ["targetN", "referenceN", "lowerN", "upperN"])
+                      if (pull[k] != null) "${const {"targetN": "目标", "referenceN": "参考", "lowerN": "下限", "upperN": "上限"}[k]} ${pull[k].toStringAsFixed(1)} N",
+                  ].join(" · ")}',
+          ),
+          const SizedBox(height: 16),
+          for (final line in setSummaries(pulls)) Text(line, style: caption),
+          const SizedBox(height: 12),
+          const Text('逐次回看', style: heading),
+          for (final p in pulls)
+            CupertinoButton(
+              alignment: Alignment.centerLeft,
+              padding: EdgeInsets.zero,
+              onPressed: () {
+                if (timer != null) play();
+                seek(p['startMs'] * 1000, next: true);
+                scroll.jumpTo(0);
+              },
+              child: Text(
+                '${p["hand"]} · ${p["set"]} 组 ${p["rep"]} 次 · 峰值 ${p["peakN"]?.toStringAsFixed(1) ?? "—"} N',
+              ),
+            ),
+        ],
+      ],
+    );
+  }
+}
+
 class _Timeline extends CustomPainter {
-  _Timeline(this.points, this.peak, {this.gapUs = 500000});
+  _Timeline(
+    this.points,
+    this.peak, {
+    this.gapUs = 500000,
+    this.pulls = const [],
+  });
   final int gapUs;
+  final List<Fields> pulls;
   final List<(int, double)> points;
   final double peak;
   @override
   void paint(Canvas canvas, Size size) {
     final duration = math.max(1, points.last.$1 - points.first.$1);
+    double high = math.max(1, peak), low = 0;
+    for (final p in points) {
+      low = math.min(low, p.$2);
+    }
+    for (final p in pulls) {
+      for (final key in ['upperN', 'lowerN', 'targetN', 'referenceN']) {
+        if (p[key] is num) high = math.max(high, (p[key] as num).toDouble());
+      }
+    }
+    double yOf(num n) => size.height * (1 - (n - low) / (high - low));
+    for (final p in pulls) {
+      final double x =
+          size.width * (p['startMs'] * 1000 - points.first.$1) / duration;
+      final double end = x + size.width * p['durationMs'] * 1000 / duration;
+      if (p['lowerN'] != null && p['upperN'] != null) {
+        canvas.drawRect(
+          Rect.fromLTRB(x, yOf(p['upperN']), end, yOf(p['lowerN'])),
+          Paint()..color = const Color(0x664599ff),
+        );
+      } else {
+        final bound = p['lowerN'] ?? p['upperN'];
+        if (bound != null) {
+          canvas.drawLine(
+            Offset(x, yOf(bound)),
+            Offset(end, yOf(bound)),
+            Paint()
+              ..color = const Color(0xffffad84)
+              ..strokeWidth = 2,
+          );
+        }
+      }
+      final target = p['targetN'] ?? p['referenceN'];
+      if (target != null) {
+        canvas.drawLine(
+          Offset(x, yOf(target)),
+          Offset(end, yOf(target)),
+          Paint()
+            ..color = const Color(0xff8bdcff)
+            ..strokeWidth = 2,
+        );
+      }
+    }
     final path = Path();
     int? prev;
     for (final (t, f) in points) {
-      final x = size.width * (t - points.first.$1) / duration,
-          y = size.height * (1 - (f / math.max(1, peak)).clamp(0, 1));
+      final x = size.width * (t - points.first.$1) / duration, y = yOf(f);
       if (prev == null || t - prev > gapUs) {
         path.moveTo(x, y);
       } else {
@@ -259,5 +470,9 @@ class _Timeline extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Timeline old) => old.points != points;
+  bool shouldRepaint(_Timeline old) =>
+      old.points != points ||
+      old.pulls != pulls ||
+      old.gapUs != gapUs ||
+      old.peak != peak;
 }

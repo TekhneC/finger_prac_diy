@@ -200,7 +200,9 @@ class _Ridge extends CustomPainter {
 }
 
 class _Masthead extends StatelessWidget {
-  const _Masthead(this.controls);
+  const _Masthead(this.controls, this.status, this.openDevice);
+  final String status;
+  final VoidCallback openDevice;
   final Widget controls;
   @override
   Widget build(BuildContext context) {
@@ -223,16 +225,30 @@ class _Masthead extends StatelessWidget {
                       size: 16,
                     ),
                     const SizedBox(width: 6),
-                    const Text(
-                      'CrimpQuest',
-                      style: TextStyle(
-                        color: paper,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -.45,
+                    const Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'CrimpQuest',
+                          style: TextStyle(
+                            color: paper,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -.45,
+                          ),
+                        ),
                       ),
                     ),
-                    const Spacer(),
+                    CupertinoButton(
+                      minimumSize: const Size(44, 34),
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      onPressed: openDevice,
+                      child: Text(
+                        '设备 · $status',
+                        style: const TextStyle(color: mint, fontSize: 13),
+                      ),
+                    ),
                     CupertinoButton(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
@@ -548,12 +564,13 @@ class _LightField extends StatelessWidget {
     required this.side,
     required this.controller,
     required this.value,
-    required this.pb,
+    required this.source,
     required this.onChanged,
   });
   final String side;
   final TextEditingController controller;
-  final double? value, pb;
+  final double? value;
+  final String source;
   final VoidCallback onChanged;
   @override
   Widget build(BuildContext context) {
@@ -561,23 +578,11 @@ class _LightField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                side,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            if (pb != null)
-              Flexible(
-                child: Text('PB $pb', style: caption, textAlign: TextAlign.end),
-              ),
-          ],
+        Text(
+          side,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
+        Text(source, style: caption),
         const SizedBox(height: 7),
         CupertinoTextField(
           key: ValueKey(side),
