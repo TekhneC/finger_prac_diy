@@ -53,14 +53,27 @@ void main() {
       await tester.pump();
       expect(find.text('发力'), findsOneWidget);
       for (int i = 0; i <= 20; i++) {
-        await input.handle(MethodCall('packet', packet([(i * 100000, 20)])));
+        if (i == 10) {
+          await tester.tap(find.text('暂停'));
+          await tester.pump();
+          await tester.tap(find.text('继续'));
+          await tester.pump();
+          // Even a gap below 250 ms must not count as active time.
+          await input.handle(MethodCall('packet', packet([(950000, 20)])));
+        }
+        final us = i * 100000 + (i >= 10 ? 49000 : 0);
+        await input.handle(MethodCall('packet', packet([(us, 20)])));
       }
       await input.handle(const MethodCall('lost', '指力计已断连'));
       await tester.pump();
       await tester.runAsync(() async {
         await TrainingLog.pending;
         final row = (await TrainingLog.readAll()).single;
-        expect(row['samples'], 21);
+        expect(row['samples'], 22);
+        final data = await TrainingLog.use(
+          (s) => Samples.decode(s.curve(row['id']).readAsBytesSync()).toList(),
+        );
+        expect(data[10].$1, 901000);
         expect(row['task']['targetsN'], {'右手': 200, '左手': 160});
         expect(row['task']['evaluation']['maxGapMs'], 250);
         expect(row['report']['task']['source'], 'ble');
@@ -162,6 +175,10 @@ void main() {
       );
       await send(2200000, 2);
       await send(2205000, -1);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await send(2705000, 1);
+      await send(2710000, 2);
       await input.handle(const MethodCall('lost', '指力计已断连'));
       await tester.pump();
       await tester.runAsync(() async {
@@ -172,7 +189,12 @@ void main() {
         final data = await TrainingLog.use(
           (s) => Samples.decode(s.curve(row['id']).readAsBytesSync()).toList(),
         );
-        expect(data, [(0, 19.6133), (5000, -9.80665)]);
+        expect(data, [
+          (0, 19.6133),
+          (5000, -9.80665),
+          (6000, 9.80665),
+          (11000, 19.6133),
+        ]);
       });
       expect(calls, containsAllInOrder(['scan', 'connect', 'tare', 'close']));
       await tester.pumpWidget(const SizedBox());

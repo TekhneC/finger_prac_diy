@@ -56,6 +56,22 @@ void main() {
     await tester.tap(find.text('暂停'));
     await tester.pump();
     expect(find.text('播放'), findsOneWidget);
+
+    await tester.tap(find.text('播放'));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('播放'), findsOneWidget);
+    expect(
+      tester.widget<CupertinoSlider>(find.byType(CupertinoSlider)).value,
+      200000,
+    );
+    await tester.tap(find.text('播放'));
+    await tester.pump();
+    expect(find.text('暂停'), findsOneWidget);
+    expect(
+      tester.widget<CupertinoSlider>(find.byType(CupertinoSlider)).value,
+      0,
+    );
+    await tester.tap(find.text('暂停'));
   });
   test('history keeps hands, source, and conditions separate', () {
     Fields row(String source, String hand, int n) => {

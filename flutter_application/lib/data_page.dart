@@ -238,9 +238,13 @@ class _ReviewCurveState extends State<_ReviewCurve> {
         hi = m;
       }
     }
-    setState(
-      () => cursor = next && points[lo].$1 < us && hi < points.length ? hi : lo,
-    );
+    setState(() {
+      cursor = next && points[lo].$1 < us && hi < points.length ? hi : lo;
+      if (cursor == points.length - 1) {
+        timer?.cancel();
+        timer = null;
+      }
+    });
   }
 
   void play() {
@@ -251,15 +255,12 @@ class _ReviewCurveState extends State<_ReviewCurve> {
     }
     if (cursor == points.length - 1) cursor = 0;
     final start = points[cursor].$1;
-    final watch = Stopwatch()..start();
+    final watch = WidgetsBinding.instance.samplingClock.stopwatch()..start();
     setState(
-      () => timer = Timer.periodic(const Duration(milliseconds: 50), (t) {
-        seek(start + watch.elapsedMicroseconds);
-        if (cursor == points.length - 1) {
-          t.cancel();
-          timer = null;
-        }
-      }),
+      () => timer = Timer.periodic(
+        const Duration(milliseconds: 50),
+        (_) => seek(start + watch.elapsedMicroseconds),
+      ),
     );
   }
 

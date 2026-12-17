@@ -168,10 +168,7 @@ class _TrainingPageState extends State<TrainingPage>
     subscription?.cancel();
     subscription = input.readings.listen((point) {
       if (!mounted || !active || saving) return;
-      if (!clock.isRunning) {
-        stream.pause();
-        return;
-      }
+      if (!clock.isRunning) return;
       if (!stream.accept(point)) {
         interruptDevice('采样中断超过 250 ms');
         return;
@@ -231,10 +228,16 @@ class _TrainingPageState extends State<TrainingPage>
       if (baselineFor(side) case final double n) side: n,
   };
   void runDemo() => setState(startDemo);
+  void pauseClock() {
+    clock.stop();
+    // BLE may be silent for the entire pause, including in the background.
+    deviceSession?.pause();
+  }
+
   void togglePause() => setState(() {
     paused = !paused;
     if (paused) {
-      clock.stop();
+      pauseClock();
     } else {
       clock.start();
     }
@@ -569,7 +572,7 @@ class _TrainingPageState extends State<TrainingPage>
     if (state == AppLifecycleState.resumed) unawaited(refreshMarks());
     if (live && state == AppLifecycleState.resumed && paused) togglePause();
     if (state != AppLifecycleState.resumed && active && !paused) {
-      clock.stop();
+      pauseClock();
       setState(() => paused = true);
     }
   }
@@ -609,7 +612,7 @@ class _TrainingPageState extends State<TrainingPage>
 
   Future<void> selectCondition(bool depth) async {
     final wasRunning = active && !paused;
-    if (wasRunning) clock.stop();
+    if (wasRunning) pauseClock();
     try {
       final value = depth
           ? await choose<int>('边缘深度（mm）', [10, 15, 20, 25, 30])
@@ -672,7 +675,7 @@ class _TrainingPageState extends State<TrainingPage>
     if (confirmingExit || saving || !active || live) return;
     confirmingExit = true;
     final wasRunning = clock.isRunning;
-    clock.stop();
+    pauseClock();
     try {
       final exit = await showCupertinoDialog<bool>(
         context: context,
