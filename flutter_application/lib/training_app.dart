@@ -780,15 +780,6 @@ class _TrainingPageState extends State<TrainingPage>
     setState(() {});
   }
 
-  Iterable<Reading> reportReadings(Uint8List bytes) sync* {
-    int last = -1;
-    for (final (us, n) in Samples.decode(bytes)) {
-      final ms = us ~/ 1000;
-      if (ms != last) yield (ms, n);
-      last = ms;
-    }
-  }
-
   Fields? buildReport(Uint8List bytes) {
     final s = session;
     final light = demo?.light;
@@ -825,7 +816,7 @@ class _TrainingPageState extends State<TrainingPage>
       ],
     ]..sort((a, b) => (a['atMs'] as int).compareTo(b['atMs']));
     return description.replay(
-      reportReadings(bytes),
+      Samples.reportReadings(bytes),
       actions: events,
       stopMs:
           s?.now ??
