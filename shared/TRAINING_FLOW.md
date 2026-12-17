@@ -1,0 +1,25 @@
+# 网页接入交接 · cq.flow/1
+
+2026-12-17 · 适用于最大力量短拉、F80、F60 和轻负荷六段换握。以下为网页端接入建议，当前实现见 [Dart 阶段计算](../flutter_application/lib/training/flow.dart)。
+
+## 一次训练如何接入
+
+1. 读取 [cq.task/1](README.md) 任务和[共享参数](../flutter_application/assets/interval_protocol.json)。用户选择热身后调用 `warmupTimeline(task, options)`。逐手显示准备、试线、卸力、恢复。热身不收线计分。轻负荷练习始终返回空列表。
+2. 用户确认开始正式训练后，清空热身缓冲，重置相对时钟。只把正式样本交给 `replay`，按正式发力窗口安排咬钩和收线。休息与换手期间停止计分。鱼的动作、奖励和渲染帧率不改变目标和时间。
+3. 整场结束后先保存一次正式报告，再显示返航和可跳过的拉伸倒计时。手动结束整场或末组也安排拉伸。只结束本组且仍有后续组时继续主训练。设备异常中断保留已采部分、停止提示，跳过拉伸。退出热身不创建训练报告。
+4. 调用 `trainingFlow(report, options)` 取得阶段时间轴。游戏得分另外保存。断开设备、暂停拉伸或提前离开拉伸页均不重算成绩或 PB。
+
+## 时间与数据
+
+- 输入 `warmup` 默认 false，true 表示完成了整套热身。中途退出再直接开练视为新流程。短拉用 `recentMvcN` 按手传入同条件近 7 天可用基准，缺少时目标为 null，仍提示节奏。间歇用各手正式目标乘热身档位比例。
+- 输入 `interrupted` 默认 false。异常中断时传 true 并按实际截止时刻生成报告。仅凭 `partial` 无法区分主动停止与异常中断。`stretchUsedMs` 传实际计时毫秒，立即跳过传 0，省略按完整时长演算。异常中断固定为 0。
+- 输出 `schema` 为 `cq.flow/1`。全程使用活动毫秒，扣除暂停、保存和等待确认的时间。`warmup` 数组逐段保存 hand、phase、rep、startMs、endMs、targetN。phase 为 prepare、pull、rest、recover，准备段 rep 为 0。只有 pull 可能有牛顿目标。
+- `mainStartMs` 是热身结束点，直接开始为 0。`mainEndMs = mainStartMs + report.elapsedMs`，至 `endMs` 为实际拉伸时间。阶段采用左闭右开。嵌套的 `report` 沿用 cq.report/1，正式时间从 0 开始，保留原手动停止时刻收样规则。CSV、stopMs、actions 和掉力提醒均使用正式时间。完整流程对象用于离线核对，当前 App 本地保存的仍是正式报告。
+
+## 最小示例
+
+F80 右手基准 300 N，单手一组一次，热身首档 72 N。热身 180 秒后正式发力 5 秒，主动停止并在拉伸 3 秒后跳过。预期正式报告状态为 `partial`，阶段时长为 `[180000, 5000, 3000]` 毫秒。
+
+## 复核
+
+在仓库根目录运行 `node shared/check-replays.mjs`。[阶段样例](replays/flows.json)的 session 引用[正式场次](replays/sessions.json)的 name，expect 依次是热身、主训练和拉伸的活动毫秒。先核对 flow-f80 和 flow-f80-direct，两者正式报告应一致。再核对异常中断、提前跳过、短拉单手缺基准及混合训练。调整配置后同步复核预期时间与档位。

@@ -4,6 +4,8 @@
 
 ## 快速核对
 
+[网页端交接与完整流程协议](TRAINING_FLOW.md) · [热身、主训练、拉伸样例](replays/flows.json)
+
 在已配置 Flutter、Dart 和 Node 的仓库根目录运行以下命令。首次安装依赖先在 `flutter_application` 中运行 `flutter pub get`。
 
 ```sh
@@ -15,6 +17,21 @@ node shared/check-replays.mjs
 - [单次发力样例](replays/interval_v01.json)覆盖阈值边界、非等间隔、掉力重置与无有效样本。
 - [整场样例](replays/sessions.json)通过 `id` 选任务，`task` 可覆盖示例条件。默认从 0 ms 到结束每 100 ms 输入 `forceN`，`segments` 按顺序覆盖半开区间，值为 null 表示缺测。`csv` 场景读[实际示例文件](../docs/planning/demo.csv)。`expect` 是整场预期，`checks` 按从零开始的发力序号抽查关键字段。
 - App 的「实时测力 → CSV 拉力回放」和「记录 → 数据 → CSV 拉力回放」可打开同一页面。加载示例、粘贴 CSV 或用 iOS 文件选择器导入，播放或拖动查看。选择任务会评价整份录制，与播放进度无关。此处使用下表的标准示例基准，不引用个人 PB，不写入历史。
+
+## 离线核对记录
+
+2026-12-17 运行 `node shared/check-replays.mjs`，Dart 的 15 份整场报告通过预期值检查。
+
+另有 8 份 `cq.flow/1` 阶段回放通过时长及嵌套报告检查，覆盖单手、双手、直接开练、短拉缺基准、轻负荷免热身、主动提前结束、异常中断以及跳过拉伸。App 端另见[界面流程测试](../flutter_application/test/training_flow_test.dart)，使用模拟时钟、临时数据库和模拟 BLE 数据包。阶段回放不运行游戏渲染或连接硬件。
+
+| [整场样例](replays/sessions.json) | Dart 结果 |
+|---|---|
+| f80-edges-gap | 225 N 和 255 N 均达标。稳态 8.5 秒中达标 5.5 秒，偏低、偏高、缺测各 1 秒。计时完成，状态为 complete |
+| f80-handoff | 第 18.5 秒提示掉力并确认结束本组，完成 1/3 次。第二次发力 2.5 秒，原因为 endSet，整场为 partial |
+| f80-perfect-partial | 第 5 秒停止，稳态达标率 100%，计划达成率 3.5/8.5，整场为 partial |
+| demo-csv | 按 30 秒样例终点截断，完成两次发力，首次峰值在第 3 秒 |
+
+网页端接入后，建议按 12、30、60、144 fps 回放 demo.csv，保留原始时间戳并与直接回放的报告逐字段核对。
 
 ## 输入 cq.task/1
 

@@ -1,0 +1,10 @@
+[
+  {"name":"flow-f80","session":"f80-handoff","warmup":true,"expect":[180000,18500,180000]},
+  {"name":"flow-f80-direct","session":"f80-handoff","warmup":false,"expect":[0,18500,180000]},
+  {"name":"flow-f80-interrupted","session":"f80-perfect-partial","warmup":true,"interrupted":true,"expect":[180000,5000,0]},
+  {"name":"flow-f60","session":"f60-all-sets","warmup":true,"expect":[360000,1602000,180000]},
+  {"name":"flow-f60-skip","session":"f60-rest-stop","warmup":true,"stretchUsedMs":3000,"expect":[360000,15000,3000]},
+  {"name":"flow-short","session":"short-full","warmup":true,"recentMvcN":{"右手":300},"expect":[360000,2152000,180000]},
+  {"name":"flow-light","session":"light-six-grips","warmup":false,"expect":[0,595000,180000]},
+  {"name":"flow-light-single","session":"light-single-no-baseline","warmup":false,"stretchUsedMs":0,"expect":[0,580000,0]}
+]

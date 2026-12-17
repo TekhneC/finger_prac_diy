@@ -1,6 +1,17 @@
 {
   "version": "0.1",
   "status": "experimental",
+  "stretchSec": 180,
+  "warmup": {
+    "prepareSec": 20,
+    "steps": [
+      {"pullSec": 10, "restSec": 6, "targetPct": 30, "shortMvcPct": 30},
+      {"pullSec": 10, "restSec": 6, "targetPct": 50, "shortMvcPct": 50},
+      {"pullSec": 10, "restSec": 36, "targetPct": 70, "shortMvcPct": 70},
+      {"pullSec": 5, "restSec": 30, "targetPct": 85, "shortMvcPct": 75},
+      {"pullSec": 5, "restSec": 42, "targetPct": 100, "shortMvcPct": 80}
+    ]
+  },
   "short": {
     "lowerPct": 85,
     "mode": "round",

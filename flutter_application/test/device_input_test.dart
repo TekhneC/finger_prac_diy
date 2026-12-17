@@ -80,6 +80,9 @@ void main() {
         expect(row['report']['inBandMs'], 500);
         expect(await TrainingLog.use((s) => s.candidates(row['id'])), isEmpty);
       });
+      await tester.pumpAndSettle();
+      expect(find.text('训练后拉伸'), findsNothing);
+      expect(find.text('训练结果'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       input.dispose();
     },
