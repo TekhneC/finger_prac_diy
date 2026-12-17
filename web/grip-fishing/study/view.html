@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>晨曦湖 · 主峰光照 | CrimpQuest</title>
+<style>
+:root{color-scheme:dark;--ink:#f6f5ea;--glass:rgba(14,25,33,.58);--gold:#ffdb92;--edge:clamp(20px,3vw,58px);font:15px "Segoe UI","Microsoft YaHei",sans-serif;color:var(--ink)}
+*{box-sizing:border-box}body{background:#0b1924;margin:0;overflow:hidden;user-select:none}
+canvas{position:fixed;left:71.5%;top:0;transform:translateX(-71.5%);transform-origin:71.5% 0;display:block}
+body.zoom canvas{transform:translateX(-71.5%) scale(2.44);left:52%}
+body.zoom{background:#101d27}
+header,footer{position:fixed;left:0;right:0;display:flex;padding-inline:var(--edge);align-items:center;pointer-events:none}
+header{top:0;justify-content:space-between;padding-top:24px;padding-bottom:54px;background:linear-gradient(#06162361,transparent)}
+.brand{display:flex;align-items:center;gap:10px;color:white;text-shadow:0 1px 6px #15253669}
+.brand strong{font-weight:600;font-size:21px;letter-spacing:-.7px}
+.brand span{font-size:13px;letter-spacing:2px;margin-left:7px;border-left:1px solid #fff8;padding-left:18px}
+svg{width:20px;height:20px;display:block;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.brand svg{width:39px;height:39px;stroke-width:1.35}
+button,input,#divide{pointer-events:auto}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center}
+button:focus-visible,input:focus-visible,#divide:focus-visible{outline:solid 2px var(--gold);outline-offset:4px}
+.tools,.switch,.line,.stamp,.buttons{display:flex;align-items:center}
+.tools,.buttons{gap:10px}
+.tools button,.switch{border:1px solid #ffffff35;backdrop-filter:blur(12px);background:var(--glass);border-radius:30px}
+.tools button{width:42px;height:42px}
+button:hover{background-color:#ffffff2b}
+.tools button[aria-pressed=true],.switch button[aria-pressed=true],#play{background:var(--ink);color:#112532}
+footer{bottom:0;padding-top:75px;flex-direction:column;align-items:stretch;padding-bottom:max(26px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#061523a8 42%,#061523e3)}
+.line{justify-content:space-between}.stamp{gap:15px}
+time{font-size:clamp(46px,5vw,74px);font-weight:300;letter-spacing:-.04em;line-height:1.04;font-variant-numeric:tabular-nums}
+#phase{font-size:15px;letter-spacing:3px;color:var(--gold);margin-bottom:5px}
+small{color:#e0e8ed;font-size:12px;letter-spacing:1px}
+.switch{gap:2px;padding:4px}.switch button{font-size:14px;letter-spacing:.04em;min-width:76px;height:34px;border-radius:22px}
+#play{width:46px;height:46px;border-radius:50%}#play:hover{background:var(--gold)}
+#track{position:relative;margin:14px 0 0;height:48px}
+#track:before{content:"";display:block;position:absolute;inset:13px 0 auto;height:3px;background:linear-gradient(90deg,#6083ad,#758db1 20%,#ffa965 28%,#cadbe0 42%,#ebdfc5 55%,#ffa77e 70%,#837894 78%,#5778a0);border-radius:6px}
+input{position:absolute;margin:0;inset:0 0 auto;width:100%;height:29px;appearance:none;background:transparent;cursor:ew-resize}
+input::-webkit-slider-thumb{appearance:none;width:15px;height:15px;border-radius:50%;background:white;box-shadow:0 0 0 4px #ffffff36,0 1px 5px #0004}
+#ticks{position:absolute;inset:27px 0 0;display:flex;justify-content:space-between}
+#ticks button{font-size:12px;font-variant-numeric:tabular-nums;letter-spacing:.05em;color:#cbd9e2;text-shadow:0 1px 3px #132129}
+#ticks button:hover{color:#fff}
+#divide{position:fixed;top:0;bottom:0;left:71.5%;width:40px;transform:translateX(-50%);cursor:ew-resize;touch-action:none;outline-offset:-12px}
+#divide:before{content:"";position:absolute;left:50%;height:100%;width:1px;background:#fff9;box-shadow:0 0 4px #0006}
+#grip{position:absolute;top:44%;left:50%;transform:translate(-50%,-50%);padding:8px;color:var(--ink);background:var(--glass);border:1px solid #fffb;border-radius:50%}
+#grip b{position:absolute;top:3px;padding:6px 12px;background:var(--glass);font-size:12px;font-weight:500;border-radius:20px;white-space:nowrap}
+#grip b:first-child{right:47px}#grip b:last-child{left:47px}
+body.clean header,body.clean footer,body.clean #divide{display:none}
+#loading{position:fixed;inset:0;background:#0b1924;align-content:center;text-align:center;font-size:15px;letter-spacing:3px}
+@media(max-width:720px){header{padding-top:15px}.brand span{display:none}.brand strong{font-size:17px}.brand svg{width:28px}.tools{gap:6px}.tools button{width:35px;height:35px}.switch button{min-width:58px;height:30px;font-size:12px}
+.buttons{gap:7px}#play{width:37px;height:37px}.stamp{gap:9px}time{font-size:40px}#phase{font-size:13px}small{font-size:10px}
+#ticks button:nth-child(even){display:none}footer{padding-bottom:14px}}
+@media(max-width:530px){.line{flex-wrap:wrap;gap:12px}.buttons{width:100%;justify-content:space-between}.tools button{width:32px;height:32px}.brand{gap:6px}.brand strong{font-size:15px}.brand svg{width:26px}body.zoom canvas{transform:translateX(-71.5%) scale(1.7)}}
+@media(max-height:530px){footer{padding-bottom:8px;padding-top:30px}header{padding-block:10px 30px}#track{margin-top:4px}time{font-size:38px}}
+</style></head>
+<body>
+<canvas id="world"></canvas>
+<div id="divide" hidden role="slider" aria-label="对照分界线" aria-valuemin="0" aria-valuemax="100" tabindex="0">
+ <div id="grip"><b>v0.6</b><svg viewBox="0 0 24 24"><path d="m8 7-5 5 5 5m8-10 5 5-5 5"/></svg><b>主峰样片</b></div>
+</div>
+<header>
+ <div class="brand"><svg viewBox="0 0 28 28"><path d="M2 18 10 6l4 6 4-6 8 12-8-4-4 3-4-3-8 4ZM3 21l7-3 4 2 4-2 7 3M5 24l5-2 4 2 4-2 5 2"/></svg><strong>CrimpQuest</strong><span>主峰光照</span></div>
+ <div class="tools">
+  <button id="zoom" title="放大主峰 · Z" aria-label="放大主峰" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5m-13-10.5h5m-2.5-2.5v5"/></svg></button>
+  <button id="sky" title="切换阴天 · C" aria-label="切换阴天" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M7 18a5 5 0 1 1 .4-10 6 6 0 0 1 11.2 2.8A3.6 3.6 0 0 1 18 18Z"/></svg></button>
+  <button id="trout" title="鱼获展示 · F" aria-label="鱼获展示" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12c4-6 11-7 16 0-5 7-12 6-16 0Zm16 0 4-4v8Zm-8-5 3-2 1 3m-4 9 3 2 1-3M7 11h.2"/></svg></button>
+  <button id="hide" title="隐藏界面 · H 或轻点画面恢复" aria-label="隐藏界面"><svg viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"/></svg></button>
+ </div>
+</header>
+<footer>
+ <div class="line">
+  <div class="stamp"><time id="time">15:30</time><div><div id="phase">午后</div><small id="weather">晨曦湖 · 微风</small></div></div>
+  <div class="buttons">
+   <div class="switch" role="group" aria-label="光照方案">
+    <button data-mode="baseline">v0.6</button><button data-mode="split">对照</button><button data-mode="peak" aria-pressed="true">主峰样片</button>
+   </div>
+   <button id="play" title="播放或暂停 · 空格 · 60 秒一天" aria-label="播放全天"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M7 4v16l13-8Z"/></svg></button>
+  </div>
+ </div>
+ <div id="track"><input id="clock" type="range" min="0" max="1440" step="1" value="930" aria-label="湖畔时间"><div id="ticks"></div></div>
+</footer>
+<div id="loading">正在加载晨曦湖</div>
+<script>/*study*/</script>
+<!--license--></body></html>

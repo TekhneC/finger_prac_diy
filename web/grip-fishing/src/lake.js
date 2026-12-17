@@ -27,7 +27,7 @@ function skyline(){
   const tex=new T.DataTexture(bytes,1672,1);
   tex.magFilter=tex.minFilter=T.LinearFilter;tex.needsUpdate=true;return tex;
 }
-const common=`
+const common=peak=>`
   uniform sampler2D plate,wind,ridge;
   uniform vec2 dim,crop;
   uniform float time;
@@ -38,13 +38,14 @@ const common=`
   uniform vec4 skyLight;
   uniform vec3 terrainLight; // visible sun, visible moon, evening shade
   uniform vec2 sunPos,moonPos;
-  uniform float cloudiness,windSpeed,waveTime;
+  uniform float cloudiness,windSpeed,waveTime,cloudDrift;
   float luma(vec3 c){return dot(c,vec3(.24,.66,.10));}
   float ridgeAt(float x){
     vec2 y=texture2D(ridge,vec2(x,.5)).gb;
     return 1.-dot(y,vec2(256.,1.))*255./941.;
   }
   float storm(){return smoothstep(.42,1.,cloudiness);}
+  ${peak?.shader??''}
   // The plate has strong east-facing highlights. Recover rock detail in
   // cool skylight, then expose only west-facing ridges to the setting sun.
   vec3 eveningSlope(vec2 uv,float depth,vec3 stone,float bright,float fog){
@@ -73,7 +74,7 @@ const common=`
     }
     return shade*(.72+.28*west);
   }
-  vec3 landscape(vec3 c,vec2 uv,float depth){
+  vec3 foothills(vec3 c,vec2 uv,float depth,float fog){
     float day=skyLight.x,gold=skyLight.y;
     // Remove the fixed orange cast of the original dawn plate in the
     // valley. Recover cool stone and forest values before relighting.
@@ -86,8 +87,6 @@ const common=`
     c*=1.-fixedSun*.86;
     c=mix(c,vec3(.095,.169,.226),.48*fixedSun);
     float bright=luma(c);
-    float mist=smoothstep(.48,.8,uv.y);
-    float fog=exp(-abs(uv.y-.5)*8.)*(.29+.71*sin(3.14*uv.x));
     vec3 rock=c*vec3(.95,1.04,1.02);
     float east=1.-smoothstep(.36,.65,sunPos.x);
     rock+=gold*east*vec3(.54,.107,.008)*smoothstep(.12,.77,bright);
@@ -98,9 +97,20 @@ const common=`
     if(terrainLight.z>0.)rock=mix(rock,eveningSlope(uv,depth,c,bright,fog),terrainLight.z);
     vec3 night=vec3(.0011,.0032,.009)+vec3(.060,.122,.241)*bright;
     night+=vec3(.015,.036,.075)*skyLight.w*exp(-length((uv-moonPos)*vec2(1.72,1.))*4.8);
-    vec3 shade=mix(night,rock,day);
-    vec3 haze=mix(vec3(.011,.020,.05),vec3(.35,.43,.51),day);
-    return mix(shade*(1.-storm()*.46),haze,storm()*(.22*mist+.36*fog));
+    return mix(night,rock,day);
+  }
+  vec3 landscape(vec3 c,vec2 uv,float depth){
+    float day=skyLight.x,mist=smoothstep(.48,.8,uv.y);
+    float fog=exp(-abs(uv.y-.5)*8.)*(.29+.71*sin(3.14*uv.x));
+    #ifdef RELIEF_MAP
+    float mask=peakMask(uv);
+    vec3 shade=mask<1.?foothills(c,uv,depth,fog):vec3(0.);
+    if(mask>0.)shade=mix(shade,peakColour(uv,c),mask);
+    #else
+    vec3 shade=foothills(c,uv,depth,fog);
+    #endif
+    vec3 haze=mix(vec3(.011,.020,.05),vec3(.29,.36,.43)*(1.-.32*skyLight.y),day);
+    return mix(shade*(1.-storm()*.38),haze,storm()*(.08*mist+.24*fog));
   }
   // Sample the same fixed cells even when the cloud map changes resolution.
   // Subpixel stars are unresolved in the rippled lake.
@@ -124,6 +134,29 @@ const common=`
     if(directView && cover>0. && skyLight.x<.49)
       sky+=stars(uv,air.a)*vec3(.76,.87,1.);
     vec3 colour=cover>=1.?sky:mix(landscape(base,uv,max(-height,0.)),sky,cover);
+    // Low cloud drifts in front of the passes. Use the same atmospheric
+    // field on either side of the crest and in the distorted reflected ray.
+    float deck=smoothstep(.53,.89,cloudiness);
+    if(deck>0.&&uv.y>.42){
+      vec2 p=uv*vec2(1.,2.1);
+      vec2 drift=vec2(cloudDrift*.00026,0.);
+      float roll=texture2D(wind,p*.027-drift+vec2(.41,.24)).b;
+      vec2 curl=texture2D(wind,p*.065-drift*2.6).rg-.5;
+      float wisps=texture2D(wind,p*vec2(.063,.112)-drift*4.+roll*.014+.008*curl).g;
+      wisps=.74*wisps+.26*texture2D(wind,p*vec2(.14,.205)-drift*7.+.014*curl).r;
+      float pass=.572+.15*uv.x+.127*roll+.044*curl.y;
+      float thickness=1.-smoothstep(.015,.156,abs(uv.y-pass+.038*(wisps-.5)));
+      float bank=smoothstep(.05,.94,roll*.7+.42*wisps)*thickness;
+      float farRange=1.-smoothstep(.24,.81,uv.x);
+      float depthFade=smoothstep(.43,.62,uv.y)*(1.-smoothstep(.87,1.,uv.y));
+      float scatter=exp(-abs(uv.x-sunPos.x)*4.3-abs(uv.y-sunPos.y)*3.7);
+      vec3 fogDay=vec3(.29,.357,.433)*(1.-.36*skyLight.y)
+        +skyLight.y*scatter*vec3(.209,.081,.023);
+      vec3 mist=mix(vec3(.013,.024,.05),fogDay,skyLight.x);
+      float amount=.045+.115*farRange+.34*bank;
+      colour=mix(colour,vec3(.87,.98,1.06)*luma(colour),.33*deck*skyLight.x*(1.-cover));
+      colour=mix(colour,mist,deck*depthFade*amount);
+    }
     if(showTrees&&(uv.x<.28||uv.x>.72)&&uv.y>.41){
       vec2 coord=vec2((uv.x<.5?uv.x:uv.x-.44)/.56,(uv.y-.41)/.59);
       vec4 pine=texture2D(canopy,coord);
@@ -179,7 +212,7 @@ const common=`
   }
   #endif
 `;
-export function lake(scene,camera,renderer){
+export function lake(scene,camera,renderer,peak=null){
   const texture=new T.TextureLoader().load(plate);
   texture.colorSpace=T.SRGBColorSpace;
   const noise=new Uint8Array(256*256*4);
@@ -195,8 +228,10 @@ export function lake(scene,camera,renderer){
   const light={skyLight:{value:new T.Vector4()},sunPos:{value:new T.Vector2()},
     moonPos:{value:new T.Vector2()},terrainLight:{value:new T.Vector3()},cloudiness:{value:.4}};
   const uniforms={
-    ...light,windSpeed:{value:1},waveTime:{value:0},
+    ...peak?.uniforms,
+    ...light,windSpeed:{value:1},waveTime:{value:0},cloudDrift:{value:0},
     floatBase:{value:new T.Vector4()},floatTip:{value:new T.Vector3()},
+    sprayLight:{value:new T.Vector4(1,0,0,1)},
     atmosphere:{value:null},canopy:{value:null},showTrees:{value:true},
     plate:{value:texture},wind:{value:wind},ridge:{value:skyline()},time:{value:0},
     dim:{value:new T.Vector2()},rings:{value:rings},crop:{value:new T.Vector2(1,1)}
@@ -204,7 +239,7 @@ export function lake(scene,camera,renderer){
   const sky=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
     uniforms,depthWrite:false,depthTest:false,
     vertexShader:'void main(){gl_Position=vec4(position.xy,1.,1.);}',
-    fragmentShader:common+`
+    fragmentShader:common(peak)+`
     void main(){
       vec2 uv=frame(gl_FragCoord.xy/dim);
       gl_FragColor=vec4(clouds(uv,texture2D(plate,uv).rgb),1.);
@@ -219,10 +254,11 @@ export function lake(scene,camera,renderer){
       void main(){wp=(modelMatrix*vec4(position,1.)).xyz;
         gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}
     `,
-    fragmentShader:common+`
+    fragmentShader:common(peak)+`
     varying vec3 wp;
     uniform vec4 rings[12];
     uniform vec4 floatBase;
+    uniform vec4 sprayLight;
     uniform vec3 floatTip;
     void main(){
       vec2 uv=gl_FragCoord.xy/dim;
@@ -294,6 +330,10 @@ export function lake(scene,camera,renderer){
       // Preserve a continuous reflected ridge from the shore to the foreground.
       // Sample it at the same distorted location as the glint mask.
       col=mix(col,refl,front*(.25+depth*.24+.21*mountain));
+      #ifdef RELIEF_MAP
+      // Replace fixed dawn highlights below the relit slopes.
+      col=mix(col,refl,.56*front*mountain*peakMask(reflected));
+      #endif
       col=mix(col,mix(vec3(.001,.009,.018),vec3(.006,.078,.093),day),depth*depth*.36);
       vec2 source=skyLight.z>skyLight.w?sunPos:moonPos;
       float visible=(skyLight.z>skyLight.w?terrainLight.x:terrainLight.y)*skyFraction;
@@ -308,8 +348,17 @@ export function lake(scene,camera,renderer){
       col+=direct*spec*(path*(.18+3.1*shine)*(.10+facing)+.098*exp(-dx*9.)*facing);
       col+=vec3(1.,.38,.056)*skyLight.y*skyLight.z*visible*(1.-storm())*exp(-dx*11.)*(.082+.73*path+.52*shine);
       col*=1.-.25*clamp(shadow,0.,1.);
-      col+=front*(shine*.024+crest*vec3(.54,.74,.85))*(.25+.75*day);
-      col=mix(col,vec3(.84,.95,1.)*(.36+.64*day),clamp(froth,0.,.95));
+      // The sheet, air droplets, foam and wave crests share the moon's
+      // visibility. Keep diffuse skylight even in the shadow of the ridge.
+      float moon=sprayLight.y;
+      float glancing=moon*(.36+.64*exp(-abs(puv.x-moonPos.x)*6.));
+      vec3 nightCrest=vec3(.027,.057,.104)*(.48+glancing*(.8+shine));
+      float sprayDay=sprayLight.x;
+      vec3 sunTint=mix(vec3(1.),vec3(1.1,.89,.72),skyLight.y*skyLight.z);
+      col+=front*(shine*.024*(.25+.75*day)+crest*mix(nightCrest,vec3(.54,.74,.85)*sunTint,sprayDay));
+      vec3 nightFoam=vec3(.039,.071,.115)+glancing*vec3(.064,.106,.161);
+      float broken=.58+.42*smoothstep(-.2,.35,n.y+glitter);
+      col=mix(col,mix(nightFoam,vec3(.84,.95,1.)*sunTint,sprayDay),clamp(froth,0.,.95)*mix(broken,1.,sprayDay));
       #else
       vec3 col=mix(base,refl,front*(.12+depth*.10));
       col=mix(col,vec3(.008,.114,.126),depth*depth*.43);
@@ -331,9 +380,10 @@ export function lake(scene,camera,renderer){
         float dist=abs(spread+.016*n.x+.046*slope.y)/floatBase.w;
         float reflection=(1.-smoothstep(lens*.3,lens+.004,dist))*smoothstep(-.062,-.013,h)*(1.-smoothstep(.105,.146,h));
         vec3 paint=h>.103||(h>.007&&h<.033)?vec3(.91,.144,.009):vec3(.033,.044,.05);
-        col=mix(col,paint,reflection*.54);
+        float contactLight=.18+.24*sprayLight.y+.82*sprayLight.x;
+        col=mix(col,paint*contactLight,reflection*.54);
         float contact=length(p-floatBase.xz)/floatBase.w;
-        col+=vec3(.32,.42,.40)*exp(-abs(contact-.028)*145.)*(1.-smoothstep(.005,.069,abs(floatBase.y)));
+        col+=vec3(.32,.42,.40)*contactLight*exp(-abs(contact-.028)*145.)*(1.-smoothstep(.005,.069,abs(floatBase.y)));
       }
       gl_FragColor=vec4(col,1.);
       #include <colorspace_fragment>
@@ -349,6 +399,9 @@ export function lake(scene,camera,renderer){
   let useClouds=false,useVolume=false,useTrees=false,skyMap,bankMap,swayScale=1;
   return {
     backdrop:{plate:uniforms.plate,dim:uniforms.dim,crop:uniforms.crop},
+    get live(){return useClouds},
+    sprayLight:uniforms.sprayLight,
+    skyLight:light.skyLight,
     float(center,tip,scale){
       if(!center){uniforms.floatBase.value.w=0;return}
       uniforms.floatBase.value.set(center.x,center.y,center.z,scale);
@@ -371,18 +424,30 @@ export function lake(scene,camera,renderer){
     },
     tick(t,env){
       uniforms.time.value=t;
-      if(!useClouds)return;
+      if(!useClouds){
+        uniforms.sprayLight.value.set(1,0,0,1);
+        light.skyLight.value.set(1,0,1,0);
+        return;
+      }
       const size=uniforms.dim.value,crop=uniforms.crop.value;
       const {day,gold,sun,moon,sunPower,moonPower}=env.light;
+      const overcast=T.MathUtils.smoothstep(env.cover,.42,1);
+      const beam=moonPower*env.light.moonView*(1-.96*overcast);
+      const exposure=day*(1-.54*gold)*(1-.28*overcast);
+      uniforms.sprayLight.value.set(exposure,beam,(moon[0]-.5)*2.3,(moon[1]-.54)*2.5);
       light.skyLight.value.set(day,gold,sunPower,moonPower);
       light.terrainLight.value.set(env.light.sunView,env.light.moonView,env.light.dusk);
       light.sunPos.value.fromArray(sun);light.moonPos.value.fromArray(moon);
       light.cloudiness.value=env.cover;
+      peak?.tick(env);
       uniforms.windSpeed.value=env.breeze;
+      uniforms.cloudDrift.value=env.travel;
       uniforms.waveTime.value=env.waterTime;
       skyMap.render(env.travel,size,crop,useVolume);
       if(useTrees){
-        renderer.setClearAlpha(0);bankMap.render(env.treeTime,size,crop,swayScale*env.breeze,env.seed);renderer.setClearAlpha(1);
+        renderer.setClearAlpha(0);
+        bankMap.render(env.treeTime,size,crop,swayScale*env.breeze,env.seed,swayScale*env.crosswind);
+        renderer.setClearAlpha(1);
       }
       renderer.setRenderTarget(null);
     },

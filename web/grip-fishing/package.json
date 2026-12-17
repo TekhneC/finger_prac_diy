@@ -5,9 +5,10 @@
   "scripts": {
     "build": "node build.mjs",
     "start": "node serve.mjs",
-    "test": "node --test tests/core.test.mjs",
-    "smoke": "node tests/browser.mjs && node tests/device.mjs",
+    "test": "node --test tests/core.test.mjs tests/f80.test.mjs",
+    "smoke": "node tests/browser.mjs && node tests/device.mjs && node tests/session.mjs && node tests/haul.mjs && node tests/weather-audio.mjs",
     "visual": "node tests/visual.mjs",
+    "visual:v1": "node tests/haul.mjs && node tests/v1-visual.mjs",
     "perf": "node tests/performance.mjs"
   },
   "dependencies": { "three": "0.170.0" },

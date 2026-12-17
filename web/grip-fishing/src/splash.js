@@ -4,7 +4,7 @@ import {clamp} from './game.js';
 const V=T.Vector3,tau=Math.PI*2,g=9.81,up=new V(0,1,0);
 // A thin sheet leaves the perimeter of the cavity and tears into tapered
 // fingers. Velocity varies around the rim and follows the impacting object.
-function sheet(scene){
+function sheet(scene,{sprayLight,skyLight}){
   const n=156,depth=8,geo=new T.BufferGeometry(),idx=[],uv=[];
   const positions=new T.BufferAttribute(new Float32Array((n+1)*(depth+1)*3),3);
   for(let i=0;i<=n;i++)for(let j=0;j<=depth;j++){
@@ -15,11 +15,16 @@ function sheet(scene){
   geo.setAttribute('position',positions);geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   geo.setIndex(idx);
   const mat=new T.ShaderMaterial({
-    uniforms:{fade:{value:1},seed:{value:0},age:{value:0}},side:T.DoubleSide,transparent:true,depthWrite:false,
-    vertexShader:`varying vec2 st;
-      void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    uniforms:{sprayLight,skyLight,fade:{value:1},seed:{value:0},age:{value:0}},side:T.DoubleSide,transparent:true,depthWrite:false,
+    vertexShader:`varying vec2 st;varying vec3 view;
+      void main(){
+        st=uv;
+        vec4 mv=modelViewMatrix*vec4(position,1.);
+        view=-mv.xyz;gl_Position=projectionMatrix*mv;
+      }`,
     fragmentShader:`
-      varying vec2 st;uniform float fade,seed,age;
+      varying vec2 st;varying vec3 view;uniform float fade,seed,age;
+      uniform vec4 sprayLight,skyLight;
       void main(){
         float angle=6.283185*st.x;
         float lace=sin(angle*19.+seed+st.y*3.)*.31+sin(angle*33.-st.y*1.8)*.2+sin(angle*48.+st.y*3.)*.16;
@@ -28,7 +33,21 @@ function sheet(scene){
         float holes=smoothstep(.01,.29,lace+cut+st.y*.31+age*.27-.24);
         vec3 water=mix(vec3(.036,.234,.29),vec3(.95,.97,1.),clamp(.24+lace+edge,0.,1.));
         water+=vec3(.14,.08,.03)*max(0.,-cos(angle));
-        gl_FragColor=vec4(water,(.52+.3*edge)*(1.-holes)*fade);
+        // The moving sheet supplies its own normals. Only a few wet folds
+        // align with the moon, while the interior transmits the dark lake.
+        float day=sprayLight.x,moon=sprayLight.y;
+        vec3 N=normalize(cross(dFdx(view),dFdy(view)));
+        vec3 V=normalize(view);
+        vec3 L=normalize(vec3(sprayLight.zw,-.78));
+        float fresnel=pow(max(0.,1.-abs(dot(N,V))),3.);
+        float glint=pow(max(0.,dot(reflect(-V,N),L)),15.);
+        float rim=clamp(.19+lace*.57+.51*edge+.33*fresnel,0.,1.);
+        vec3 night=mix(vec3(.006,.021,.044),vec3(.10,.17,.26),rim);
+        float fringe=smoothstep(.56,.96,rim)*(.36+.64*max(0.,dot(N,L)));
+        night+=moon*vec3(.62,.81,1.)*(rim*(.14+.15*max(0.,dot(N,L)))+.72*glint+.72*fringe);
+        water*=mix(vec3(1.),vec3(1.1,.89,.72),skyLight.y*skyLight.z);
+        float opacity=mix(.34+.34*edge+.20*fresnel+.12*moon,.52+.3*edge,day);
+        gl_FragColor=vec4(mix(night,water,day),opacity*(1.-holes)*fade);
         #include <colorspace_fragment>
       }`
   });
@@ -64,10 +83,11 @@ function sheet(scene){
   };
 }
 export function spraySystem(scene,water){
-  const max=850,particles=[],crowns=[sheet(scene),sheet(scene),sheet(scene)];
+  const max=850,particles=[],crowns=Array.from({length:3},()=>sheet(scene,water));
   const bead=new T.MeshPhysicalMaterial({color:0xd0f0f6,roughness:.19,metalness:.1,
     clearcoat:.9,transparent:true,opacity:.79,depthWrite:false});
   const drops=new T.InstancedMesh(new T.SphereGeometry(1,6,4),bead,max);
+  const daylight=bead.color.clone(),cloudy=new T.Color(0x749abb),moonlit=new T.Color(0xb6d8f4);
   drops.frustumCulled=false;drops.renderOrder=3;scene.add(drops);
   const dummy=new T.Object3D(),vel=new V();
   let index=0,seed=15,secondary=0;
@@ -89,6 +109,12 @@ export function spraySystem(scene,water){
   }
   function step(t){
     for(const sheet of crowns)sheet.step(t);
+    const {x:day,y:moon}=water.sprayLight.value;
+    bead.color.copy(cloudy).lerp(moonlit,moon).lerp(daylight,day);
+    bead.opacity=T.MathUtils.lerp(.52+.24*moon,.79,day);
+    bead.clearcoat=T.MathUtils.lerp(.15+.62*moon,.9,day);
+    bead.specularIntensity=T.MathUtils.lerp(.25+.65*moon,1,day);
+    bead.roughness=.19+.13*(1-day)*(1-moon);
     let n=0;
     for(let i=particles.length-1;i>=0;i--){
       const d=particles[i],a=t-d.t;

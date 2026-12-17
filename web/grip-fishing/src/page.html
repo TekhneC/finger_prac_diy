@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#122f35">
-<title>Grip Fishing · CrimpQuest</title>
+<title>Grip Fishing 1.0 · CrimpQuest</title>
 <link rel="icon" href="data:,">
 <style>/*styles*/</style>
 </head>
@@ -35,13 +35,13 @@
 <div class="brand"><svg viewBox="0 0 46 35"><path d="M2 23 14 7l5 6L26 3l18 22-15-6-6 3-9-4-5 2M7 27l8-2 8 3 6-2 9 3M14 31l8 2 6-1" stroke-width="2.6"/></svg>CrimpQuest</div>
 <nav>
 <button id="pauseBtn" title="暂停" hidden><svg><use href="#pause"/></svg></button>
-<button id="weather" title="湖畔时间" aria-label="湖畔时间" aria-expanded="false" aria-controls="weatherMenu"><svg><use href="#cloud"/></svg></button>
+<button id="weather" title="湖畔时间与天气" aria-label="湖畔时间与天气" aria-expanded="false" aria-controls="weatherMenu"><svg><use href="#cloud"/></svg></button>
 <button id="volume" title="静音"><svg><use href="#sound"/></svg></button>
 <button id="help" title="玩法说明"><svg><use href="#info"/></svg></button>
 <button id="full" title="全屏"><svg><use href="#expand"/></svg></button>
 </nav>
 </header>
-<aside id="weatherMenu" aria-label="湖畔时间" hidden>
+<aside id="weatherMenu" aria-label="湖畔时间与天气" hidden>
 <section id="timeSettings">
 <div class="clockRow"><span>湖畔时间</span><button id="localTime" aria-pressed="true"><svg><use href="#clock"/></svg>跟随当地</button></div>
 <div class="clockFace"><time id="lakeTime"></time><span id="clockMode"></span></div>
@@ -51,6 +51,13 @@
 <button data-hour="6.5">清晨</button><button data-hour="12">正午</button><button data-hour="16.65">黄昏</button><button data-hour="22">夜晚</button>
 </div>
 <button id="cycleTime" aria-pressed="false"><svg><use href="#fast"/></svg><span>昼夜快进</span><small>60 秒 / 天</small></button>
+  <div class="choices conditions" role="group" aria-label="选择天气">
+    <button id="randomWeather" aria-pressed="true" title="每 45–90 秒自动切换天气">随机</button>
+    <button data-condition="clear" aria-pressed="false">晴朗</button>
+    <button data-condition="breeze" aria-pressed="true">微风</button>
+    <button data-condition="overcast" aria-pressed="false">阴天</button>
+    <button data-condition="rain" aria-pressed="false">小雨</button>
+  </div>
 </section>
 <section id="devTools" hidden>
 <div class="clockRow">环境调试</div>
@@ -72,6 +79,7 @@
 <main id="welcome">
 <div class="location"><span><svg><use href="#pin"/></svg>晨曦湖</span><i></i><span id="periodIcon"><svg><use href="#sun"/></svg><span id="dayPeriod"></span></span><span><svg><use href="#wind"/></svg><span id="windLabel"></span></span></div>
 <h1>Grip <em>Fishing</em></h1>
+<button id="settings" aria-label="训练设置"><span id="planLabel"></span><svg><use href="#down"/></svg></button>
 <div class="actions">
 <button class="primary" id="cast"><svg><use href="#hook"/></svg><span>开始抛竿</span></button>
 <button id="sources"><svg><use href="#mouse"/></svg><span>模拟拉力</span><svg class="chev"><use href="#down"/></svg></button>
@@ -79,44 +87,98 @@
 <p id="hint"></p>
 </main>
 <section id="play" hidden>
-<div id="status"><small id="phase"></small><h2 id="message"></h2><span id="prompt"></span></div>
-<div id="meter" hidden>
-<div class="readout"><span id="modeLabel"></span><b id="amount"></b></div>
-<div id="slider"><div id="track"><div id="zone"></div><div id="needle"></div></div></div>
-<div class="readout" id="distance"><span>收线进度</span><span id="progress"></span></div>
-<div id="rail"><div></div></div>
+<div id="status"><span id="phase"></span><h2 id="message"></h2><span id="prompt"></span></div>
+<div id="meter" class="quiet">
+  <div class="readout"><span id="amount"></span><span id="progress"></span></div>
+  <div id="slider"><div id="track"><div id="drop"></div><div id="zone"></div><div id="needle"></div></div></div>
+  <button id="warning" title="按 Enter 提前结束本组" hidden>低于掉力线 · 拉回继续，或放松收竿</button>
+  <span id="feedback"></span>
 </div>
+<div id="countdown"></div>
 </section>
-<section id="result" hidden><small id="resultTag"></small><h2 id="resultTitle"></h2><p id="summary"></p>
-<div class="actions"><button class="primary" id="again">再抛一竿</button><button id="home">返回湖畔</button><button id="save" hidden>导出 CSV</button></div></section>
+<section id="result" hidden>
+  <div id="plate">
+    <div id="resultTag"></div>
+    <div class="identity"><h2 id="resultTitle"></h2><span id="size"></span></div>
+    <div id="caption"><span id="rank"></span><span id="summary"></span></div>
+  </div>
+  <div id="final" hidden>
+    <div class="logHeading"><h2 id="outcome"></h2><p id="totals"></p></div>
+    <section id="logbook" aria-label="本轮结算" hidden>
+      <dl id="metrics">
+        <div><dt>渔获总重</dt><dd id="totalWeight"></dd></div>
+        <div><dt>总体拉力评价</dt><dd id="overallRank"></dd></div>
+        <div><dt>目标带内占比</dt><dd id="inBand"></dd></div>
+        <div><dt>平均拉力</dt><dd id="meanForce"></dd></div>
+        <div><dt>峰值拉力</dt><dd id="peakForce"></dd></div>
+      </dl>
+      <ol id="haul" aria-label="各组渔获，按体长等比例展示"></ol>
+    </section>
+    <div class="actions"><button class="primary" id="again">再抛一竿</button><button id="home">返回湖畔</button><button id="save" hidden>导出 CSV</button><button id="export">训练记录 JSON</button><button hidden class="diagnostics" id="resultTrace">导出诊断 CSV</button></div>
+  </div>
+</section>
+<template id="entry">
+  <li><div class="specimen"></div>
+    <div class="fishName"><span></span><strong></strong></div>
+    <div class="fishStats"></div>
+  </li>
+</template>
 <dialog id="dialog">
 <button id="dismiss" title="关闭"><svg><use href="#cross"/></svg></button>
+<form id="setup" hidden>
+<h3>训练设置</h3>
+<label>模式<select id="kind"><option value="plan">F80 · 计划内训练</option><option value="free">纯玩游戏 · Free Play</option></select></label>
+<label>手别<select id="hands"><option value="RL">双手 · 右手先</option><option value="LR">双手 · 左手先</option><option value="R">右手</option><option value="L">左手</option></select></label>
+<label>每手组数<input id="sets" type="number" required min="1" max="6" value="3"></label>
+<label>每组次数<input id="reps" type="number" required min="1" max="24" value="12"></label>
+<label>同手组间休息<select id="recovery">
+<option value="auto" id="autoRecovery">自动</option>
+<option value="15">15 秒</option><option value="30">30 秒</option>
+<option value="60">1 分钟</option><option value="120">2 分钟</option>
+<option value="480">8 分钟 · 标准 F80</option>
+</select></label>
+<label>右手 PB（N）<input id="right" type="number" min="0.01" step="any" required value="300"></label>
+<label>左手 PB（N）<input id="left" type="number" min="0.01" step="any" required value="250"></label>
+<label>目标曲线<select id="curve"><option value="wave">微幅起伏 · 推荐</option><option value="fixed">恒定 80% · 回放核对</option></select></label>
+<label>放松收竿 F_release（N）<input id="release" type="number" step="any" min="0" required value="10"></label>
+<small>放松阈值为暂定值，待 MVP 实测轻托指力块时的读数后标定。</small>
+<p id="planNote" aria-live="polite"></p>
+<div class="setupActions">
+<button class="primary" id="apply">确认设置</button>
+<button type="button" id="shortBreak" hidden>改用演示间歇 · 同手休 30 秒</button>
+</div>
+<button type="button" id="previous" hidden>导出上一轮记录 JSON</button>
+</form>
 <div id="choose" hidden>
 <h3>拉力来源</h3>
 <button class="option" data-mode="sim"><svg><use href="#mouse"/></svg><span>模拟拉力<small>用空格键、鼠标或触屏控力</small></span></button>
 <button class="option" data-mode="ble"><svg><use href="#ble"/></svg><span>蓝牙测力计<small>连接 CrimpQuest MVP</small></span></button>
 <button class="option" data-mode="demo"><svg><use href="#file"/></svg><span>示例回放<small>内置 30 秒记录，含一次数据缺口</small></span></button>
-<button class="option" data-mode="csv"><svg><use href="#file"/></svg><span>导入 CSV<small>本地回放 · t_us,force_kg</small></span></button>
+<button class="option" data-mode="csv"><svg><use href="#file"/></svg><span>导入 CSV<small>自由测力或按 F80 核对 · kg / N</small></span></button>
+<label>按当前 F80 设置回放导入文件<input type="checkbox" id="asTraining"></label>
+<small>支持 t_us,force_kg 或 t_ms,force_n。双端核对请选择恒定目标。</small>
 <input type="file" id="upload" accept=".csv,text/csv" hidden>
 </div>
 <div id="guide" hidden><h3>如何遛鱼</h3>
-<p>抛竿后等待虹鳟咬钩。听到提示再加力，指针进入绿色区间就会自动收线。</p>
-<p><strong>模拟拉力</strong>　按住空格或画面加力，松开减力。也可以直接拖动下方张力条。按 H 切换观景模式，Esc 暂停。</p>
-<p><strong>试玩规则</strong>　累计稳定控力 10 秒即可起鱼。力度过高或过低都会停止收线，45 秒内未收完则鱼逃脱。听到卸力提示立即放松，随时可以暂停退出。</p>
-<p><strong>设备与回放</strong>　蓝牙模式使用自定演示量程。回放仅展示原始数据，不计分。试玩没有训练处方或能力评估。</p>
+<p>每组一条鱼。听到起手音后拉 10 秒，听到卸力音休息 6 秒。换手和组间休息自动倒计时。</p>
+<p>任务结束后，所有渔获按体长同比例展示。总体拉力评价根据各组发力样本落在目标带内的比例计算，超过该手 PB 时无法获得最高称号。</p>
+<p>天气默认每 45–90 秒随机切换。选择具体天气即可固定，再点「随机」恢复。雨声随雨势变化。</p>
+<p><strong>控力</strong>　让白针留在苔绿段。上行音提示加力，下行音提示减力。过载不会加快收线。</p>
+<p><strong>提前收竿</strong>　掉力双脉冲响起后可拉回继续，也可轻托 2 秒收竿，或按 Enter 确认。次间休后 3 秒不起拉也会结束本组。</p>
+<p><strong>模拟</strong>　按住空格或画面加力，松开减力，也可拖动标尺。H 观景，Esc 暂停。模拟与回放仅供演示。</p>
 <button id="understood" class="primary">知道了</button></div>
 <div id="device" hidden><h3>连接测力计</h3>
 <p>请先断开 Tindeq 等其他 App。在桌面 Chrome 或 Edge 中选择 CrimpQuest MVP，空载去皮后再试玩。</p>
 <div class="actions"><button id="connect">选择设备</button><button id="tare" disabled>去皮</button><b id="live">— kg</b></div>
-<p id="connection"></p>
-<label>演示量程上限（kg）<input id="scale" type="number" min="0" step="any" placeholder="自行设定"></label>
-<p id="range">绿色区间为量程的 38% 至 68%。仅供交互演示，请按自身情况设定。</p>
+<p id="connection"></p><small id="bleStats"></small><button hidden class="diagnostics" id="deviceTrace">导出诊断 CSV</button>
+<label>首手 PB（N）<input id="scale" type="number" min="0" step="any" placeholder="自行设定"></label>
+<p id="range"></p>
 <button id="useDevice" class="primary" disabled>使用测力计</button></div>
-<div id="paused" hidden><h3 id="pauseTitle"></h3><p id="reason"></p>
-<div class="actions"><button id="resume" class="primary">继续</button><button id="quit">结束本轮</button><button id="log" hidden>导出 CSV</button></div></div>
+<div id="paused" hidden><h3 id="pauseTitle"></h3><p id="reason"></p><small id="pauseStats"></small><button hidden class="diagnostics" id="pauseTrace">导出诊断 CSV</button>
+<div class="actions"><button id="resume" class="primary">继续</button><button id="quit">退出本轮</button><button id="endSet" hidden>提前结束本组</button><button id="log" hidden>导出 CSV</button><button id="journal" hidden>记录 JSON</button></div></div>
 <p id="error" role="alert"></p>
 </dialog>
 <div id="fatal" hidden></div>
 <!--license-->
-<script>/*app*/</script>
+<script type="module">/*app*/</script>
 </body></html>

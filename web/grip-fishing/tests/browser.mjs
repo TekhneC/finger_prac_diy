@@ -22,6 +22,10 @@ try{
   await snap('lake');
   await click('weather');
   assert.equal(await p.locator('#devTools').isVisible(),false);
+  for(const mode of ['overcast','rain','breeze']){
+    await p.locator('[data-condition='+mode+']').click();
+    assert.equal(await p.locator('[data-condition][aria-pressed=true]').getAttribute('data-condition'),mode);
+  }
   assert.equal(await p.locator('#localTime').getAttribute('aria-pressed'),'true');
   assert.equal(await p.evaluate(()=>{
     const d=new Date();
@@ -68,24 +72,33 @@ try{
   await p.keyboard.press('2');
   await p.goto(new URL('../index.html',import.meta.url).href);
   await click('help');await click('understood');await click('volume');await click('volume');
-  await click('cast');await wait('加一点力');
-  await p.keyboard.down('Space');await wait('保持张力');
+  await click('settings');
+  assert.equal(await p.locator('#sets').inputValue(),'3');
+  assert.equal(await p.locator('#reps').inputValue(),'12');
+  await p.selectOption('#hands','R');
+  await p.fill('#sets','1');await p.fill('#reps','1');await click('apply');
+  await click('cast');await p.waitForSelector('#meter:not(.quiet)');
+  await p.keyboard.down('Space');
+  await p.waitForFunction(()=>parseFloat(document.getElementById('amount').textContent)>120);
   await p.keyboard.up('Space');
   const track=await p.locator('#track').boundingBox();
-  await p.mouse.move(track.x+track.width*.53,track.y+4);await p.mouse.down();
-  await wait('保持张力');await snap('fight');
+  await p.mouse.move(track.x+track.width*.8,track.y);await p.mouse.down();
+  await wait('240 N');await snap('fight');
   console.log('Frame intervals (ms)',await p.evaluate(async()=>{
     const times=[];
     for(let i=0;i<12;i++)times.push(await new Promise(requestAnimationFrame));
     return times.slice(1).map((v,i)=>Math.round(v-times[i]));
   }));
-  await wait('松手休息');await p.mouse.up();await wait('虹鳟');await p.waitForTimeout(800);await snap('catch');
+  await wait('松手休息');await p.mouse.up();await p.waitForSelector('#plate');await p.waitForTimeout(650);await snap('catch');
+  assert.match(await p.innerText('#resultTitle'),/^(虹鳟|溪鳟|湖鳟)$/);
+  assert.match(await p.innerText('#summary'),/1 \/ 1 次/);
+  await wait('训练结束');
   await click('again');await click('pauseBtn');await wait('已暂停');await click('resume');
   await click('pauseBtn');await click('quit');
   await click('sources');await snap('sources');await p.locator('[data-mode=demo]').click();
   await click('cast');await wait('数据缺口');await snap('gap');await click('resume');
   await wait('峰值 8.00 kg');await snap('complete');
-  assert.match(await p.locator('#summary').innerText(),/3.00 s.*6186.*1 处/);
+  assert.match(await p.locator('#totals').innerText(),/3.00 s.*6186.*1 处/);
   await click('home');await p.setViewportSize({width:390,height:844});await p.waitForTimeout(500);
   await snap('mobile');assert.deepEqual(errors,[]);
 }finally{await browser.close()}

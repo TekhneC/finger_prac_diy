@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CrimpQuest R02 · 中轴分仓评审</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px "Segoe UI","Microsoft YaHei",sans-serif;color:#192e31;background:#f5f6f3;--green:#00796d;--line:#dce2df;--orange:#df501e}
+button,input{cursor:pointer;font:inherit;color:inherit}button{background:none;border:0;padding:0}button:focus-visible,a:focus-visible{outline:2px solid var(--orange)}header,.row,.logo,.tools,.scale{display:flex;align-items:center}
+header{height:68px;padding:0 3%;border-bottom:1px solid var(--line);background:white;gap:22px}.logo{font:700 24px Arial;letter-spacing:-1px;gap:10px}.logo svg{width:32px}.mono,small,output{font:12px Consolas,monospace;letter-spacing:.05em}.mono{font-weight:bold;letter-spacing:.1em;color:#627572}.ver{padding-left:20px;border-left:1px solid #d4dcd9}.right{margin-left:auto}.badge{border-radius:6px;background:#fef1e7;color:#a94213;font-size:12px;padding:6px 10px}header button{font-weight:600}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(368px,31vw,490px);min-height:645px;height:calc(100dvh - 68px)}
+article{position:relative;min-width:0;overflow:hidden;background:radial-gradient(ellipse,#fcfcf986,transparent 70%),radial-gradient(#ced6d4 .8px,transparent 1px) 0 0/19px 19px,#eff2ef;display:flex;flex-direction:column}
+section.head{padding:28px 4% 0;display:flex;align-items:center;justify-content:space-between;gap:15px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,2.2vw,36px);letter-spacing:-.04em;margin-top:5px}h2{font-size:21px;letter-spacing:-.03em}h3{font-size:15px}p,li{font-size:13px;line-height:1.8;color:#506361}
+button.active{background:#1c3436;color:white}button:hover:not(.active),a{color:var(--green)}
+#stage{flex:1;min-height:0;position:relative;margin-top:8px}
+canvas{width:100%;height:100%;touch-action:none;cursor:grab;display:block;position:absolute}canvas:active{cursor:grabbing}
+#viewport{position:absolute;inset:0}
+.tools{gap:6px;flex-wrap:wrap}
+.tools button,#leave,#reset{display:flex;align-items:center;justify-content:center;gap:6px;min-height:36px;border-radius:8px;background:#ffffffea;border:1px solid #cedad6;font-size:13px;padding:7px 12px}
+.tools svg,#reset svg{width:17px;height:17px;stroke:currentColor;stroke-linejoin:round;stroke-linecap:round;stroke-width:1.7;fill:none}
+.tools button[aria-pressed=true]{background:var(--green);color:white;border-color:var(--green)}
+#spreadBlock,#summary{margin:10px 4% 24px;padding:16px 20px;background:#ffffffed;border:1px solid #d5dfdb;border-radius:13px}
+#spreadBlock .rail{display:flex;align-items:center;gap:15px;font-size:15px;font-weight:bold;white-space:nowrap}
+#spread{flex:1;min-width:0;margin:0;height:27px}
+#spreadVal{width:42px;text-align:right}
+#spreadBlock .row{margin-top:6px}
+#reset{padding:4px 7px;min-height:28px;font-size:12px;color:#48635e}
+#reset svg{width:14px;height:14px}
+#detail{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:13px}
+#detail strong{font-size:17px;color:var(--green)}
+select{color:#13544d;border:1px solid #c1d5cf;background:white;border-radius:6px;font:inherit;padding:7px}
+#stage.single{margin:12px 4% 0;background:white;border:1px solid #c5d1ce;border-radius:9px;overflow:hidden}
+#stage.single #viewport{inset:66% 3% 3% 68%;border:1px solid #e1e8e6;border-radius:8px;background:#f6f9f8}
+#stage.single #viewport:before{content:'拖动旋转';font-size:11px;color:#607873;position:absolute;left:8px;top:5px}
+#draft{position:absolute;width:100%;height:100%;inset:0;fill:none;stroke:#1f333b;stroke-width:1.8}
+#draft *{vector-effect:non-scaling-stroke}
+#draft .axis{stroke:#55757b;stroke-width:.8;stroke-dasharray:11 3 2 3}
+#draft .hiddenEdge{stroke-width:.9;stroke-dasharray:5 3}
+#draft .fine{stroke-width:.85}
+#stage.single:has(.lockSide) #viewport{inset:13% 2% 13% 64%}
+#draft .measure,#draft .bar{stroke:#007366;stroke-width:1}
+#draft .tip{stroke:none;fill:#007366}
+#draft .tube{vector-effect:none;stroke:#b2c6c9;stroke-linejoin:round}
+#draft text{stroke:none;fill:#00665d;font:600 19px Consolas,monospace;text-anchor:middle}
+#draft .viewName,#draft .barText{font:15px "Microsoft YaHei",sans-serif;fill:#526965}
+#draft .barText{font-size:14px}
+#draft .reference{stroke:#df501e;stroke-width:1.6;stroke-dasharray:7 4}
+#summary{margin-top:8px;padding:10px 18px}
+#comparison{margin:0 0 6px;font-size:13px;font-variant-numeric:tabular-nums;table-layout:fixed}
+#comparison tr:first-child{font-size:12px;color:#657671}
+#comparison tr:first-child th{color:inherit}
+#comparison th,#comparison td{padding:5px 8px;text-align:right}
+#comparison th{width:32%;text-align:left;color:inherit}
+#comparison .compared,#compareNote{color:#b64921}
+#comparison .delta{background:#f0f7f5;color:#00675f;font-weight:bold}
+#summary p{font-size:12px;line-height:1.6}
+aside{background:white;overflow:auto;scrollbar-width:thin;border-left:1px solid var(--line);padding:26px clamp(20px,2.1vw,34px)}.row{justify-content:space-between;gap:6px}
+.hero{display:flex;align-items:baseline;gap:10px;margin:14px 0 5px}.hero strong{font:600 46px/1.05 Consolas,monospace;letter-spacing:-.05em;color:var(--green)}.hero small{font-size:16px;color:var(--green)}#gain{font-size:13px;color:var(--green);font-weight:600}.chart{margin-top:14px;background:#f5f8f6;border-radius:12px;padding:6px 11px 10px}.chart svg{display:block;width:100%;height:155px}.chart .row{font-size:12px;color:#4d6562}.chart b{font:600 13px Consolas}
+.div{border-top:1px solid var(--line);margin-top:19px;padding-top:17px}.scale{gap:12px;margin:12px 0;font-size:12px}.scale span{width:100px}.scale b{font:600 13px Consolas;width:42px;text-align:right}.track{flex:1;border-radius:4px;height:7px;background:#eff2ef}.track i{display:block;height:100%;border-radius:4px;background:#97a8a7}.scale:last-child .track i{background:var(--green)}.scale:last-child{color:var(--green);font-weight:bold}
+input[type=range]{accent-color:var(--green);width:100%;margin:13px 0 4px}.mini{font-size:12px;color:#647672;line-height:1.65}.link{font-size:12px;font-weight:600;color:var(--green);text-decoration:underline;text-underline-offset:3px}output{color:var(--green);font-weight:bold;font-size:14px}.warning{background:#fff3e9;border-radius:9px;color:#8d431e;padding:12px 14px;font-size:12px;line-height:1.7;margin:15px 0}
+details{margin-top:14px;border-top:1px solid var(--line);padding:14px 0}summary{cursor:pointer;font-weight:600}.param{display:grid;grid-template-columns:1fr 35% 48px;align-items:center;gap:12px;font-size:12px;margin:12px 0}.param input[type=range]{margin:0}.param output{text-align:right;font-size:12px}
+dialog{color:inherit;width:min(740px,95vw);border:1px solid var(--line);border-radius:17px;padding:26px 30px;max-height:88dvh}dialog::backdrop{background:#15282bcc}dialog h3{margin:20px 0 6px}dialog p{margin-top:8px}table{width:100%;border-collapse:collapse;font-size:12px;text-align:left;margin:12px 0}td,th{padding:8px 4px;border-bottom:1px solid var(--line)}th{color:#526861}#fallback{position:absolute;inset:28% 10%;text-align:center}
+section.head{flex-wrap:wrap}
+article:has(.single) .head{gap:6px}
+article:has(.single) h1{display:none}
+#sources svg{width:100%;margin:10px 0;display:block}
+@media(max-width:1150px){section.head{padding-top:18px;gap:10px}#detail{gap:7px}}
+@media(max-width:820px){
+ main{display:block;height:auto;min-height:0}header{height:58px;gap:12px}.ver{display:none}.logo{font-size:19px}.logo svg{width:26px}header button{font-size:12px}
+ section.head{padding:15px 3% 0;justify-content:center}
+ h1{font-size:23px;text-align:center}.mono{text-align:center}
+ #stage{flex:none;height:clamp(340px,47dvh,540px)}
+ #stage.single{height:auto;aspect-ratio:780/560;margin:10px 2% 0}
+ #stage.single #viewport:before{display:none}
+ #spreadBlock,#summary{margin:6px 3% 0;padding:10px 12px}
+ #spreadBlock .rail{gap:8px;font-size:13px}
+ #spreadBlock .mini{font-size:11px}
+ #reset{font-size:0;gap:0}
+ #detail{justify-content:center;font-size:12px}
+ #detail strong{font-size:14px}
+ #comparison{font-size:12px}#comparison th,#comparison td{padding:5px 2px}
+ aside{overflow:visible;border-top:1px solid var(--line);padding-bottom:45px;margin-top:12px}
+ dialog{padding:18px}.badge{font-size:11px}
+}
+@media(max-width:405px){
+ .logo{font-size:17px}.badge{padding:5px}header{gap:8px}
+ .tools button,#leave{padding:6px 7px;gap:4px;font-size:12px}
+ .tools svg{width:14px}
+ #detail{gap:5px}#detail select{max-width:94px;padding:5px}
+ #compareField{font-size:0}#compareField select{font-size:12px}
+ #draft text{font-size:23px}#draft .viewName{font-size:18px}
+}
+[hidden]{display:none!important}
+.group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.group{background:#fff;border-radius:9px;padding:4px;border:1px solid var(--line);gap:1px}
+.group button{border-radius:6px;padding:6px 9px;font-size:12px}
+.group button.active{background:var(--green)}
+#build{margin-bottom:20px;border-bottom:1px solid var(--line);padding-bottom:16px}
+#build p{margin-top:7px}#wireinfo{font-size:13px;line-height:1.65;margin-top:16px}
+.wirespec{padding:10px 13px;background:#f1f6f5;border-radius:10px;margin-top:9px}
+.wirespec b{display:block;margin-bottom:3px}.wirespec span{font-size:12px}
+#battery{background:#fff6ec}
+#wireinfo .mini{margin-top:5px}
+@media(max-width:495px){#build .group button{font-size:11px}}
+#drawing{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+#drawing path{stroke:#116a63;stroke-width:1.2;fill:none}
+#drawing .head{fill:#116a63;stroke:none}
+#drawing .leaders path{stroke:#517973;stroke-width:1}
+#drawing circle{fill:#ed591f;stroke:white;stroke-width:1.4}
+#drawing rect{fill:#fff;stroke:#b9ceca;stroke-width:1}
+#drawing text{fill:#334c4d;font-size:12px}
+#drawing text.number{fill:#00655b;font:600 13px Consolas,monospace}
+#empty{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:8px}
+#panel{margin:16px 0 0;padding:14px 0 0;border-top:1px solid var(--line)}
+#panel .link{text-decoration:none;padding:4px}
+#count{font-weight:500;margin-left:5px;color:var(--green)}
+#parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 9px;margin-top:9px}
+.item{display:flex;border:1px solid #d9e2df;border-radius:7px;background:#f6f9f8}
+.item button{display:flex;align-items:center;justify-content:center;min-height:32px;padding:5px 8px;gap:7px;font-size:12px;line-height:1.3;border-radius:6px}
+.item button:first-child{flex:1;justify-content:flex-start}
+.item button:last-child{color:#54736e;border-left:1px solid #d9e2df;border-radius:0 6px 6px 0}
+.item svg{width:16px;height:16px;flex-shrink:0;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+[data-part] svg{color:var(--green)}
+[data-part][aria-pressed=true] .slash{display:none}
+[data-part][aria-pressed=false],[data-part][aria-pressed=false] svg{color:#788583;background:white}
+.item button:hover{background:#e4f2ee}
+.item button[aria-pressed=true]:last-child{background:var(--green);color:white}
+#panel .mini{margin-top:9px}
+
+@media(max-width:820px){
+  #panel{margin:10px 4% 3px;border:1px solid var(--line);border-radius:12px;background:white;padding:12px 14px}
+  .item button{min-height:36px}
+}
+@media(max-width:540px){
+  #drawing text,#drawing text.number{font-size:11px}
+  .item button{padding:5px 7px;gap:5px}
+  #parts{gap:5px}
+}
+@media(max-width:360px){.item button{font-size:11px;padding:4px;gap:3px}#drawing text,#drawing text.number{font-size:10px}}
+#openSheet,#sheetTools button{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--green);border:1px solid #b9d5d0;border-radius:7px;padding:6px 10px;background:#f2f8f6;white-space:nowrap}
+#openSheet svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6}
+#openSheet:hover,#sheetTools button:hover{background:#e3f0ed}
+#assemblyDialog{width:min(97vw,1440px);height:min(96dvh,1078px);max-height:96dvh;max-width:97vw;padding:0;overflow:hidden}
+#assemblyDialog[open]{display:flex;flex-direction:column}
+#sheetTools{display:flex;gap:9px;align-items:center;padding:12px 16px;flex-wrap:wrap}
+#sheetTools h2{margin-right:auto;font-size:17px}
+#sheetTools #closeSheet{color:#334e4e;background:white;border-color:#d4dddc}
+#drawingScroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;background:#e6ece9;border-top:1px solid var(--line);padding:8px;display:flex}
+#drawingScroll svg{display:block;flex:none;width:100%;height:100%;margin:auto}
+#drawingScroll.zoom svg{width:max(135%,1300px);height:auto}
+@media(max-width:600px){
+ #spreadBlock .mini span{display:none}
+ #openSheet,#sheetTools button{font-size:12px;padding:6px 7px}
+ #sheetTools{gap:5px;padding:8px}#sheetTools h2{font-size:14px}
+ #drawingScroll{padding:3px}
+ #assemblyDialog:not(:has(.zoom)){height:min(96dvh,calc(69vw + 63px))}
+ #assemblyDialog:has(.zoom){height:96dvh}
+}
+@media(max-width:374px){
+ #openSheet svg{display:none}#spreadBlock .mini{font-size:10px}#sheetTools h2{width:100%}
+ #assemblyDialog:not(:has(.zoom)){height:min(96dvh,calc(69vw + 86px))}
+}
+</style></head><body>
+<header><div class="logo"><svg viewBox="0 0 40 40"><path fill="#ea521f" d="M0 22 13 2h10L10 22l4 7h13l-5-8h-7L27 2l13 21-9 15H9Z"/></svg>CrimpQuest</div><span class="mono ver">HARDWARE　/　PHASE 02</span>
+<span class="right badge">概念评审 · 不承载</span><button id="more">设计依据 ↗</button></header>
+<main><article>
+<section class="head"><div><div class="mono"><span style="color:#c24a1e">R02</span>　/　AXIAL BALANCE</div><h1>中轴测力，前后分仓</h1></div>
+<div id="controls" class="tools" role="group" aria-label="装配展示">
+<button id="guide" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M8 6L12 2L16 6M8 18L12 22L16 18M12 2V22" stroke-dasharray="4 2"/></svg>受力轴</button>
+<button id="annotate" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 16L16 2L22 8L8 22Z M6 12L9 15 M9 9L11 11 M12 6L15 9"/></svg>尺寸标注</button>
+<button id="clips" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M8 12l-3 3a4 4 0 0 0 6 6l4-4M16 12l3-3a4 4 0 0 0-6-6L9 7M8 16l8-8"/></svg>主锁连接</button></div>
+<div id="detail" hidden><button id="leave">← 返回装配</button><strong id="partName"></strong>
+<label id="compareField">对照 <select id="reference" aria-label="同尺度对照部件"></select></label></div></section>
+<div id="stage">
+<svg id="draft" viewBox="0 0 780 560" role="img" aria-label="单件投影及尺寸，单位毫米" hidden></svg>
+<div id="viewport"><canvas aria-label="可旋转的 R02 结构模型，点击部件隐藏"></canvas>
+<svg id="drawing" role="img" aria-label="模型尺寸标注，单位毫米"></svg>
+<div id="empty" hidden><p>当前部件均已隐藏</p><button class="link" id="restore">全部显示</button></div>
+<p hidden id="fallback">三维显示需要 WebGL 2。仍可查看整机三视图、导出图纸或使用右侧计算。</p></div>
+</div>
+<div id="spreadBlock">
+<div class="rail"><span>聚合</span><input id="spread" type="range" min="0" max="100" step="1" value="90" aria-label="聚合到拆散"><span>拆散</span><output id="spreadVal" for="spread">90%</output></div>
+<div class="row"><p class="mini">拖动旋转 · 滚轮缩放 · 点部件隐藏　<span>尺寸单位 mm</span></p>
+<button id="openSheet" class="right" aria-haspopup="dialog" title="查看全部部件合壳后的第一角投影"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 3h20v18H2zM6 7h6v5H6zM15 7h3v5h-3zM6 15h6v2H6zM15 17h4"/></svg>整机三视图</button>
+<button id="reset" title="视角复位" aria-label="视角复位"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 3 8M3 4v7h7"/></svg>视角复位</button></div>
+</div>
+<div id="summary" hidden>
+<table id="comparison" aria-label="尺寸对照表"></table>
+<p id="compareNote">橙色虚线为对照轮廓。两件按外形中心对齐，仅比较尺寸。</p>
+<p><b id="drawingKind"></b>　<span id="desc"></span></p>
+</div>
+</article>
+<aside>
+<div id="build"><div class="row"><h3>机壳厚度</h3><div class="group"><button data-depth="38" class="active">基准 38 mm</button><button data-depth="36">候选 36 mm</button></div></div>
+<p class="mini" id="dims"></p>
+<p id="massNote"></p>
+<p class="mini" style="color:#a94213">本体尺寸 25 × 35 × 12 mm 待核。厚度和走线均为原尺寸下的示意。</p>
+<section id="panel" hidden>
+<div class="row"><h3>部件显隐 <small id="count" aria-live="polite"></small></h3>
+<button id="showAll" class="link right">全部显示</button><button id="hideAll" class="link">全部隐藏</button></div>
+<div id="parts"></div>
+<p class="mini">点名称切换显隐，点尺子查看单件尺寸或叠图对照。显隐不影响质量和重心。</p>
+</section>
+<details id="wireinfo"><summary>线束与焊盘位置</summary>
+<div class="wirespec"><b>DYLY-107 → BR 四焊盘</b>独立供桥 E+ / E− · 差分信号 A+ / A− 送 CS1237。<br><span id="wireR"></span></div>
+<div id="battery" class="wirespec"><b>603450 → BAT 双焊盘</b>从后仓绕过隔板右边缘，经载板接至 XIAO 电池接口。<br><span id="wireL"></span></div>
+<p class="mini">线色只区分路径。焊盘顺序为拟议布局，供桥电压、实际线序与电池极性待核，不能按图直接通电。拆散后线束随部件拉长，长度按聚合位置计算。</p>
+</details></div>
+<div class="row"><h2>重心离轴距离</h2><span class="mono">估算值</span></div>
+<div class="hero"><strong id="radius"></strong><small>mm</small><span class="right" id="gain"></span></div>
+<p class="mini">沿受力轴看向机身，横向与厚度方向一起计算。<br>下图始终按合壳状态显示，不含螺母、吊环和主锁。</p>
+<div class="chart"><svg id="chart" viewBox="0 0 320 155" role="img" aria-label="合壳重心在受力轴垂直平面上的局部投影"></svg><div class="row"><span>左右 X　<b id="x"></b></span><span>前后 Z　<b id="z"></b></span></div></div>
+<div class="div"><div class="row"><h3>三种布局对比</h3><small>mm</small></div><div id="bars"></div></div>
+<div class="div"><div class="row"><h3>电池横向位置</h3><output id="shiftVal"></output></div>
+<input id="shift" aria-label="电池中心 X 坐标" type="range" min="-7" max="2" step=".1">
+<div class="row mini"><span>左 −7 mm</span><button class="link" id="fit">最小化横向偏移</button><span>右 +2 mm</span></div>
+<p id="sweep" class="mini" style="margin-top:10px"></p></div>
+<details id="weights"><summary>调整部件假设质量（g）</summary><div id="sliders"></div>
+<div class="row"><span class="mini" id="total"></span><button id="default" class="link">恢复默认</button></div>
+<p class="mini">按称量结果复核。滑块范围用于敏感性分析，超出范围需更新模型。电池位置表示装配方案，不允许在壳内自由滑动。</p></details>
+<div class="warning">同轴与重心均待实物验证。此模型用于空间评审，不能用于人体承载、攀登保护或直接加工。</div>
+</aside></main>
+<dialog id="assemblyDialog" aria-labelledby="sheetTitle">
+<div id="sheetTools"><h2 id="sheetTitle">整机三视图</h2>
+<button id="zoomSheet" aria-pressed="false">放大查看</button>
+<button id="exportSheet">导出 SVG</button>
+<button id="closeSheet" autofocus>关闭 ✕</button></div>
+<div id="drawingScroll" tabindex="0" aria-label="合壳装配图，可放大后滚动查看"></div>
+</dialog>
+<dialog id="sources"><div class="row"><h2>R02 设计依据</h2><button id="close" class="link">关闭 ✕</button></div>
+<h3>基准与计算方法</h3>
+<p>以 DYLY-107 本体中心为原点，两个螺纹孔中心连线为 Y 轴，正面为 +Z，右侧出线为 +X。X、Z 分别取每个部件中心坐标的质量加权平均，离轴距离为 √(X² + Z²)。这里展示的是重心投影，不估计其沿 Y 的位置。R01 坐标已换算至同一基准。</p>
+<table><thead><tr><th>部件</th><th>假设 g</th><th>R01</th><th>单面</th><th>分仓</th></tr></thead><tbody id="data"></tbody></table>
+<p>表内各列为 (X, Z)，单位 mm。默认按用户提供的裸芯 300 g 计算，接头和线束另计。旧尺寸与新质量不相符，实物尺寸待核。壳体项含紧固件，R01 固定假设为 34 g。另两方案共用壳体质量假设。各组中心均为简化值。固定所选测力芯质量与电池位置，其余五组质量分别取上下端点，共 32 种组合，未覆盖几何偏差和附件偏心。</p>
+<h3>装配边界</h3>
+<p>壳体 76 × 52 × 38 mm 或 36 mm，另计前后螺钉头各 1.4 mm。前仓载板 55 × 36 × 1 mm，CS1237 与 XIAO Sense 分置，USB-C 向左。后仓电池 52.5 × 35 × 6.3 mm，隔板 56 × 37 × 0.8 mm。中间测力芯 25 × 35 × 12 mm，侧接头长 13 mm，需复核线缆弯曲半径和焊脚空间。</p>
+<p>受力端孔 Ø18 mm，螺母外接圆暂取 Ø15 mm，名义单侧余量 1.5 mm。主锁、吊环、螺母均为占位，未核工具空间、摆角和螺纹。橙色单端定位仅表示候选区域，防脱结构未完成。两侧板件紧固、天线净空及打印公差待定。</p>
+<h3>减薄与布线假设</h3>
+<p>36 mm 档把前盖、载板、支座和 USB-C 一同向测力芯移动 2 mm。壳体与紧固件的合计质量暂时保持不变，其中心按壳体中面后移 1 mm。仅分仓方案随厚度切换。顶部模组按模型最高点 4.5 mm 计，真实模组焊后高度未核。</p>
+<p>传感器线按 Ø3 mm 护套、6.5 mm 中心线半径建模。36 mm 档把 13 mm 的回弯直径分解为前后 11 mm、向上约 6.93 mm。壳壁侧名义净空仅 0.5 mm。弯曲条件未经线材供应商确认。</p>
+<p>电池引线按拟议出线点、两段半径 3 mm 转弯与直线估算到焊盘中心的长度。读数采用合壳坐标，未加留线。FLY-603450-A0 规格书第 12 页标注 L5 为 42 ± 5 mm，末端上锡 2 mm。不同批次的实际线长和弯曲条件需实测。</p>
+<p>传感器四线用不同颜色区分拟议功能。BR 上至下为 E+、E−、A+、A−，BAT 上至下为 BAT+、BAT−。供桥与采集分开，板内网络为设计意图，未确定接线或充电电路。<a target="_blank" rel="noopener" href="https://wiki.seeedstudio.com/XIAO_BLE/">主控板卡版本</a>及针脚需复核。</p>
+<h3>厚度与截面对比</h3>
+<svg id="thinPlan" viewBox="0 0 775 505" role="img" aria-label="机壳厚度比较"></svg>
+<svg id="sectionPlan" viewBox="0 0 740 590" role="img" aria-label="三种布局的截面对比"></svg>
+<h3>参照与适用范围</h3>
+<p>上下主锁参考 <a target="_blank" rel="noopener" href="https://www.camp.it/api/GetSystemResource/211/292901">C.A.M.P. Orbit Lock 2929 技术图</a> 的 98 × 58 mm 外形。锁身截面、锁门与锁套轮廓为示意。实物型号与连接姿态待核。</p>
+<p><a target="_blank" rel="noopener" href="https://tindeq.com/p/">Tindeq Progressor</a> 的连接与磨损说明，以及 <a target="_blank" rel="noopener" href="https://pitchsix.com/products/force-board-portable">PitchSix Force Board</a> 的串联用法用于界定外部接口。未推断竞品内部布局。<a target="_blank" rel="noopener" href="https://www.interfaceforce.com/support/technical-library/">Interface 技术资料</a> 说明侧载对测量的影响。尺寸沿用项目 R01 候选件，电池参考 <a target="_blank" rel="noopener" href="https://atta.szlcsc.com/upload/public/pdf/source/20220929/6AF5B78DCCD3013CC29990B609ABB0F2.pdf">FLY-603450-A0 规格</a>。</p>
+</dialog><script>/*APP*/</script></body></html>
