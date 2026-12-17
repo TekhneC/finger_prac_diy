@@ -21,7 +21,7 @@ export function parse(text){
   let last=-1;
   return lines.map((line,i)=>{
     const fields=line.split(','),us=Number(fields[0]),kg=Number(fields[1]);
-    if(fields.length!==2||!/^\d+$/.test(fields[0].trim())||!fields[1].trim()||!Number.isSafeInteger(us)||us<=last||!Number.isFinite(kg))
+    if(fields.length!==2||fields.some(v=>!v.trim())||!Number.isSafeInteger(us)||us<=last||!Number.isFinite(kg))
       throw Error('请检查第 '+(i+2)+' 行的数值与时间顺序');
     last=us;
     return {us,kg};
