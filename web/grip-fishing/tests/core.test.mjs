@@ -91,24 +91,3 @@ test('wind changes are continuous, random per seed and independent of time prese
   const calm=a.travel;a.update(1);
   assert.ok(a.breeze<.00001&&a.travel-calm<.00001);
 });
-
-import {intervalRules, targetAt, evaluatePull, oneSidedFeedback} from '../src/interval.js';
-const cases = JSON.parse(fs.readFileSync(new URL('../../../shared/replays/interval_v01.json',import.meta.url)));
-for (const fixture of cases) test(fixture.name, () => {
-  const {id, mvcN, samples, endMs, expected} = fixture;
-  const rules = intervalRules(id);
-  assert.equal(rules.version, '0.1');
-  assert.equal(targetAt(rules, mvcN, rules.pullMs), null);
-  const valid = expected.inBandMs + expected.aboveMs + expected.belowMs;
-  assert.deepEqual(evaluatePull(rules, mvcN, samples, 0, endMs),
-    {...expected, inBandRatio: valid ? expected.inBandMs / valid : null});
-});
-
-test('one-sided limits only evaluate the configured side', () => {
-  assert.deepEqual(oneSidedFeedback('short', 200, 170), {lowerN:170, met:true});
-  assert.equal(oneSidedFeedback('short', 200, 300).met, true);
-  assert.deepEqual(oneSidedFeedback('light', 200, 100), {referenceN:80, upperN:100, overLimit:false});
-  assert.equal(oneSidedFeedback('light', 200, 101).overLimit, true);
-  assert.equal(oneSidedFeedback('light', 200, 0).overLimit, false);
-  assert.equal(oneSidedFeedback('light', null, 200), null);
-});

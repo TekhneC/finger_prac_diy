@@ -92,8 +92,6 @@ npm run build
 
 ## 开发
 
-正式训练接入见[阶段协议、调用示例与验收数据](../../shared/TRAINING_FLOW.md)。[flow.js](src/flow.js) 提供热身时间轴和拉伸边界，配合 [session.js](src/session.js) 离线核对。试玩界面仍按演示规则运行。
-
 蓝牙联调时，在 `web/grip-fishing` 目录运行 `npm start`，然后访问[本机试玩页](http://127.0.0.1:4173/)。服务只监听本机。修改源码后重新构建并重启服务。
 
 - 渲染用 Three.js。固定岸边机位采用生成的远景图与实时云层，近景使用水面着色器、程序化鱼竿与卷线器、动态鱼线、虹鳟网格和水花。无水下镜头。音效由 Web Audio 合成。

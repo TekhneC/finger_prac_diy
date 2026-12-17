@@ -1,6 +1,6 @@
 # 网页接入交接 · cq.flow/1
 
-2026-12-16 · 适用于最大力量短拉、F80、F60 和轻负荷六段换握。网页可调用[阶段模块](../web/grip-fishing/src/flow.js)和[正式评价模块](../web/grip-fishing/src/session.js)。当前 Grip Fishing 试玩仍用演示规则。
+2026-12-17 · 适用于最大力量短拉、F80、F60 和轻负荷六段换握。以下为网页端接入建议，当前实现见 [Dart 阶段计算](../flutter_application/lib/training/flow.dart)。
 
 ## 一次训练如何接入
 
@@ -18,23 +18,7 @@
 
 ## 最小示例
 
-以下代码可在 web/grip-fishing 目录的 Node ES 模块中运行。F80 右手基准 300 N，主动停止后拉伸 3 秒即跳过。
-
-```js
-import {readFileSync} from 'node:fs';
-import {trainingFlow, warmupTimeline} from './src/flow.js';
-import {replay} from './src/session.js';
-
-const task = JSON.parse(readFileSync('../../shared/tasks/F80.json', 'utf8'));
-Object.assign(task, {dual:false, sets:1, repetitions:1});
-const options = {warmup:true, stretchUsedMs:3000};
-const steps = warmupTimeline(task, options);
-const samples = Array.from({length:51}, (_, i) => [100*i, 240]);
-const report = replay(task, samples, {stopMs:5000});
-const flow = trainingFlow(report, options);
-// steps[1].targetN = 72，正式区间 180000–185000，endMs = 188000。
-// report.status = partial，稳态达标 3500 ms。
-```
+F80 右手基准 300 N，单手一组一次，热身首档 72 N。热身 180 秒后正式发力 5 秒，主动停止并在拉伸 3 秒后跳过。预期正式报告状态为 `partial`，阶段时长为 `[180000, 5000, 3000]` 毫秒。
 
 ## 复核
 
