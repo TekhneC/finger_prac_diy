@@ -122,8 +122,8 @@ void main() {
     expect(await future, contains('320'));
     await tester.tap(find.text('力量耐力间歇'));
     await tester.pumpAndSettle();
-    expect(find.text('目标 256 N'), findsOneWidget);
-    expect(find.text('目标 192 N'), findsOneWidget);
+    expect(find.text('256'), findsOneWidget);
+    expect(find.text('192'), findsOneWidget);
 
     Future<void> select(String field, String choice) async {
       await tester.tap(find.text(field).first);
@@ -133,15 +133,15 @@ void main() {
     }
 
     await select('边缘深度', '15');
-    expect(find.text('目标 256 N'), findsNothing);
+    expect(find.text('256'), findsNothing);
     await select('边缘深度', '20');
-    expect(find.text('目标 256 N'), findsOneWidget);
+    expect(find.text('256'), findsOneWidget);
     await select('握法', '四指开放握');
-    expect(find.text('目标 256 N'), findsNothing);
+    expect(find.text('256'), findsNothing);
     await select('握法', '四指半扣');
-    expect(find.text('目标 256 N'), findsOneWidget);
+    expect(find.text('256'), findsOneWidget);
     for (final (name, right, left) in [
-      ('持续耐力间歇', '目标 192 N', '目标 144 N'),
+      ('持续耐力间歇', '192', '144'),
       ('轻负荷练习', '参考约 128.0 N', '参考约 96.0 N'),
     ]) {
       nav.pop();

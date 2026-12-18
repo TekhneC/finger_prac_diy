@@ -41,11 +41,17 @@ void main() {
       t,
     ) async {
       await open(t, project);
+      if (project == Project.f60 || project == Project.f80) {
+        for (final side in ['右手', '左手']) {
+          await t.enterText(find.byKey(ValueKey(side)), '200');
+        }
+        await t.pump();
+      }
       if (project == Project.light) {
-        expect(find.textContaining('专项热身'), findsNothing);
+        expect(find.byKey(const ValueKey('include-warmup')), findsNothing);
         await tap(t, '开始模拟训练');
       } else {
-        await tap(t, '专项热身 · 6 分钟');
+        await tap(t, '开始模拟训练');
         await t.pump(const Duration(seconds: 21));
         expect(find.textContaining('右手 · 第 1'), findsOneWidget);
         await tap(t, '暂停热身');
@@ -81,13 +87,16 @@ void main() {
     t,
   ) async {
     await open(t, Project.f60);
+    await t.enterText(find.byKey(const ValueKey('右手')), '180');
     await tap(t, '单手');
-    await tap(t, '专项热身 · 3 分钟');
+    await tap(t, '开始模拟训练');
     await settleRoute(t);
-    await tap(t, '结束热身，返回设置');
+    await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     expect(await TrainingLog.readAll(), isEmpty);
     await tap(t, '开始模拟训练');
+    await settleRoute(t);
+    await tap(t, '跳过热身，开始正式训练');
     await t.pump(const Duration(seconds: 4));
     await tap(t, '结束并保存');
     await settleRoute(t);
@@ -130,7 +139,7 @@ void main() {
     await tap(t, '单手');
     await t.enterText(find.byKey(const ValueKey('右手')), '300');
     await t.pump();
-    await tap(t, '专项热身 · 3 分钟');
+    await tap(t, '开始实测训练');
     await settleRoute(t);
     Future<void> send(int ms, double kg) =>
         input.handle(MethodCall('packet', packet([(ms * 1000, kg)])));

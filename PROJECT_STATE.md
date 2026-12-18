@@ -1,6 +1,6 @@
 # CrimpQuest 项目状态
 
-更新于 2026-12-17 · [Grip Fishing Demo v1.0](web/grip-fishing/README.md) 已接入 F80，支持一组一条鱼和整轮结算。Flutter 已接入 iOS BLE 测力和训练复盘，[Dart 离线核对](shared/README.md#离线核对记录)覆盖 15 份正式报告及 8 份[训练阶段回放](shared/TRAINING_FLOW.md)。双端复核与 iOS 真机验收仍待完成。ESP32 MVP 已完成桌面 Chrome 短时联调，[Phase 2 R02](hardware/Phase2/r02/README.md) 进入结构评审。当前只使用拉力和时间，Phase 2 完成后再研究 IMU。分工见 [D0003](governance/decisions/D0003.md)。
+更新于 2026-12-18 · [Grip Fishing Demo v1.0](web/grip-fishing/README.md) 已接入 F80，支持一组一条鱼和整轮结算。Flutter 已接入 iOS BLE 测力和训练复盘，[Dart 离线核对](shared/README.md#离线核对记录)覆盖 15 份正式报告及 8 份[训练阶段回放](shared/TRAINING_FLOW.md)。双端复核与 iOS 真机验收仍待完成。ESP32 MVP 已完成桌面 Chrome 短时联调，[Phase 2 R02](hardware/Phase2/r02/README.md) 进入结构评审。当前只使用拉力和时间，Phase 2 完成后再研究 IMU。分工见 [D0003](governance/decisions/D0003.md)。
 
 | 工作线 | 已有证据 | 下一步 |
 |---|---|---|
@@ -9,7 +9,7 @@
 | 网页 · 项目负责人 | [Demo v1.0](web/grip-fishing/README.md) 支持计划内 F80 与纯玩，次间休息保留同一条鱼，按手别计时。整轮展示全部渔获、总重与拉力评价，支持 CSV 和 JSON 导出。新增鱼体差异、随机天气和雨声 | 真机复测长任务、断连恢复与视听提示。用[独立探针](web/grip-fishing/tools/ble-probe.html)区分传输间隔与渲染卡顿 |
 | 训练设计 · 合作者 | [四种训练规则](docs/APP_TRAINING_FEATURES.md)已整理。[F80 微观任务](docs/TRAINING_TASK_AND_IOS.md#f80)及共享回放样例含输入和预期结果，Dart 已实现离线评价 | 已核对目标带边界、缺测、提前结束和完成状态。下一步确定首项能力基线、周期目标及复评纳入规则 |
 | 双端核对 | 网页通过 [F80 合成样例](web/grip-fishing/tests/F80-300N.csv)回放，结果符合 [Flutter 样例预期](docs/TRAINING_TASK_AND_IOS.md#f80)。18.5 秒确认提前结束后保留两条记录，完整完成 1 次，均值分别为 240 N、200 N | 按 [E0004](governance/explorations/E0004.md) 对照实际导出结果，补测非等间隔输入、信号中断和末组提前结束 |
-| iOS · 合作者 | [Flutter 原型](flutter_application/lib/main.dart)支持模拟与 BLE 实测输入、四种训练、[测力测试](docs/APP_TEST_FEATURES.md)、专项热身、拉伸计时、训练记录与复盘、PB、CSV 导出。[入口整合](https://github.com/TekhneC/finger_prac_diy/pull/6)仍在评审中。协议和存储细节见[记录说明](docs/APP_STORAGE.md) | BLE 代码已接入，**不代表真机验收通过**。验证去皮判据、采样率/延迟、断连恢复和长时间采集，与网页交换真机录制并复核报告。技术选型记录见 [E0004](governance/explorations/E0004.md) |
+| iOS · 合作者 | [Flutter 原型](flutter_application/lib/main.dart)支持自动模拟、手动模拟与 BLE 输入，覆盖[测力测试](docs/APP_TEST_FEATURES.md)和[四种训练](docs/APP_TRAINING_FEATURES.md)。可按左右手分别设置间歇目标力。专项热身可关闭或跳过，训练后提供拉伸计时。支持[记录复盘、PB、CSV 导出和二次确认清空本机数据](docs/APP_STORAGE.md)。已加入[导航转场](flutter_application/test/navigation_transition_test.dart)和[测力输入](flutter_application/test/device_input_test.dart)回归测试 | 在 iPhone 上复验转场与音量键控力。轮用 MVP 验证去皮判据、采样率、延迟、断连恢复和长时间采集，再与网页交换真机录制并复核报告。技术选型见 [E0004](governance/explorations/E0004.md) |
 | 训练附件 | [扁带和指力块已购并试拉](governance/decisions/D0002.md)，现用 [Purcell Prusik（可调普鲁士绳环）](governance/explorations/E0003.md) 调节握持高度 | 验证脚踏稳定性、调节范围、绳环滑移及整套连接的承载可靠性 |
 
 ## ESP32 与桌面 Chrome 联调

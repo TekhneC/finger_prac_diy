@@ -22,6 +22,28 @@ Json measured(
 };
 
 void main() {
+  testWidgets('MVC bests follow selected hand', (tester) async {
+    final now = DateTime.now();
+    await tester.runAsync(
+      () => TrainingLog.use((s) {
+        s.insert(1, measured(now.subtract(const Duration(days: 8)), 400));
+        s.insert(2, measured(now, 280));
+        s.insert(3, measured(now, 250, hand: '左手'));
+      }),
+    );
+    await tester.pumpWidget(const TrainingApp());
+    await tester.tap(find.text('最大指力测试'));
+    await tester.pumpAndSettle();
+    expect(find.text('近 7 天最佳'), findsOneWidget);
+    expect(find.text('280 N'), findsOneWidget);
+    expect(find.text('400 N'), findsOneWidget);
+    await tester.tap(find.text('左手'));
+    await tester.pumpAndSettle();
+    expect(find.text('250 N'), findsNWidgets(2));
+    expect(find.text('400 N'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   test(
     'rolling seven days, latest tie, expiry, future data and hand conditions',
     () async {
@@ -141,11 +163,14 @@ void main() {
       await tester.tap(find.text('力量耐力间歇'));
       await tester.pumpAndSettle();
       expect(find.textContaining('左手近 7 天无可用基准').hitTestable(), findsOneWidget);
-      expect(find.text('目标 224 N'), findsOneWidget);
-      expect(find.text('目标 200 N'), findsOneWidget);
+      expect(find.text('224'), findsOneWidget);
+      expect(find.text('200'), findsOneWidget);
       await tester.enterText(find.byKey(const ValueKey('左手')), '210');
       await tester.pump();
-      expect(find.textContaining('已使用历史 PB'), findsNothing);
+      expect(find.textContaining('左手近 7 天无可用基准'), findsNothing);
+      expect(find.text('MVC 250 N'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('include-warmup')));
+      await tester.pump();
       await tester.tap(find.text('开始模拟训练'));
       await tester.pump();
       await tester.dragFrom(const Offset(340, 290), const Offset(-210, 0));
@@ -155,8 +180,8 @@ void main() {
       final row = (await TrainingLog.readAll()).first;
       expect(row['trainingReferences']['右手']['kind'], 'weekPB');
       expect(row['trainingReferences']['右手']['sessionId'], 2);
-      expect(row['trainingReferences']['左手']['kind'], 'override');
-      expect(row['trainingReferences']['左手']['forceN'], 210);
+      expect(row['trainingReferences']['左手']['kind'], 'targetOverride');
+      expect(row['trainingReferences']['左手']['targetN'], 210);
     },
   );
 
