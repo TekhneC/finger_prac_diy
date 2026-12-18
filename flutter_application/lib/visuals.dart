@@ -494,7 +494,7 @@ class _LiveMetrics extends StatelessWidget {
                 ),
               ),
               Text(
-                '目标 ${s.targetN.round()} N',
+                '目标 ${_forceText(s.targetN)} N',
                 style: const TextStyle(
                   color: Color(0xffffd18c),
                   fontWeight: FontWeight.w600,
@@ -564,13 +564,11 @@ class _LightField extends StatelessWidget {
     required this.side,
     required this.controller,
     required this.value,
-    required this.source,
     required this.onChanged,
   });
   final String side;
   final TextEditingController controller;
   final double? value;
-  final String source;
   final VoidCallback onChanged;
   @override
   Widget build(BuildContext context) {
@@ -582,7 +580,6 @@ class _LightField extends StatelessWidget {
           side,
           style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
         ),
-        Text(source, style: caption),
         const SizedBox(height: 7),
         CupertinoTextField(
           key: ValueKey(side),

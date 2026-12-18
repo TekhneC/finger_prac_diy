@@ -8,7 +8,7 @@
 | Phase 2 硬件 · 项目负责人 | [会议方案 D0002](governance/decisions/D0002.md) 计划采用 XIAO nRF52840 Sense、CS1237 无排针模块、可充电锂电池、小型 S 型拉力传感器和 PCB，配合 3D 打印外壳、电池分隔板与螺钉，减轻整机质量并缩小体积 | 已有[三维拆解草案](hardware/Phase2/view.html)。按 [E0002](governance/explorations/E0002.md) 复核接口、偏载和装配空间，再推进试装 |
 | 网页 · 项目负责人 | [网页原型 D0007](governance/decisions/D0007.md) 已加入昼夜、风力与山体倒影遮挡。第一人称 3D 遛鱼已完成模拟控力、CSV 回放和模拟蓝牙测试。MVP 可连接 Tindeq Progressor 软件，浏览器直连真机待测 | 用真机验证输入、延迟和断连恢复。用 F80 样例核对目标与评价，见 [E0004](governance/explorations/E0004.md) |
 | 训练设计 · 合作者 | [四种训练规则](docs/APP_TRAINING_FEATURES.md)已整理；[F80 微观任务](docs/TRAINING_TASK_AND_IOS.md#f80)及共享回放样例含输入和预期结果，Dart 已实现离线评价 | 已核对目标带边界、缺测、提前结束和完成状态。下一步确定首项能力基线、周期目标及复评纳入规则 |
-| iOS · 合作者 | [Flutter 原型](flutter_application/lib/main.dart)支持模拟与 BLE 实测输入、四种训练、专项热身、拉伸计时、训练记录与复盘、PB、CSV 导出；协议和存储细节见[记录说明](docs/APP_STORAGE.md) | BLE 代码已接入，**不代表真机验收通过**。验证去皮判据、采样率/延迟、断连恢复和长时间采集；与网页交换真机录制并复核报告。技术选型记录见 [E0004](governance/explorations/E0004.md) |
+| iOS · 合作者 | [Flutter 原型](flutter_application/lib/main.dart)支持自动模拟、手动模拟和 BLE 输入。[训练设置](docs/APP_TRAINING_FEATURES.md)支持分手调整间歇目标力、默认热身与跳过、训练后拉伸。可[复盘、导出和清空本机数据](docs/APP_STORAGE.md)，已加入[导航转场](flutter_application/test/navigation_transition_test.dart)和[测力输入](flutter_application/test/device_input_test.dart)回归测试 | 在 iPhone 上复验转场与音量键控力。使用 MVP 验证去皮、采样率、延迟、断连恢复和长时间采集，再与网页交换真机录制。技术选型见 [E0004](governance/explorations/E0004.md) |
 | 训练附件 | [扁带和指力块已购并试拉](governance/decisions/D0002.md) | 验证脚踏、握持高度调节与承载可靠性 |
 
 **复现注意**　按 [README 接线表](README.md#复现原型)和 [D0001](governance/decisions/D0001.md) 单独供桥。旧图 `breadboard_wiring.svg` 中的 a4 → a11 接法已停用。原型已出数，精度与连续训练仍待验证。

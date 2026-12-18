@@ -1,5 +1,7 @@
 part of 'training_app.dart';
 
+final _resetGeneration = ValueNotifier<int>(0);
+
 class DataPage extends StatefulWidget {
   const DataPage({super.key});
   @override
@@ -52,6 +54,49 @@ class _DataPageState extends State<DataPage> {
     final value = name.text.trim();
     await TrainingLog.use((s) => s.setProfile(value, kg));
     return '个人资料已保存';
+  }
+
+  Future<void> confirmReset() async {
+    FocusScope.of(context).unfocus();
+    final reset = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (ctx) => CupertinoAlertDialog(
+        title: const Text('清空所有本机数据？'),
+        content: const Text(
+          '将永久删除模拟与实测记录、曲线、PB、个人资料、训练基准和预设，包括未保存的记录。已导出到「文件」的备份会保留。',
+        ),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('取消'),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('确认清空'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || reset != true) return;
+    await run(() async {
+      final prefs = await SharedPreferences.getInstance();
+      final leftovers = await TrainingLog.clearLocalData();
+      if (mounted) {
+        name.clear();
+        weight.clear();
+      }
+      _manualEnabled.value = false;
+      _resetGeneration.value++;
+      final removed = await Future.wait([
+        prefs.remove('edge'),
+        prefs.remove('grip'),
+      ]);
+      if (leftovers > 0 || removed.contains(false)) {
+        return '记录已清空，部分文件或偏好未能删除，请重试。';
+      }
+      return '已清空所有本机数据';
+    });
   }
 
   Future<String> backup() async {
@@ -157,6 +202,16 @@ class _DataPageState extends State<DataPage> {
               ),
             ),
           ],
+          const SizedBox(height: 24),
+          CupertinoButton(
+            color: paper,
+            onPressed: busy ? null : confirmReset,
+            child: const Text(
+              '清空所有本机数据',
+              style: TextStyle(color: CupertinoColors.systemRed),
+            ),
+          ),
+          const SizedBox(height: 12),
           if (busy) const CupertinoActivityIndicator(),
           Text(status),
         ],

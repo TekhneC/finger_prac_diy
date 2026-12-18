@@ -36,33 +36,37 @@ class DeviceSession {
       final value = _last!;
       final peak = _peak ?? value;
       _peak = null;
-      if (d.mode == 'hold') {
-        final tick = d.n++;
-        if (_holdStart < 0 && value >= d.target) _holdStart = tick;
-        _below = _holdStart >= 0 && value < d.target * .9 ? _below + 1 : 0;
-        d.phase = _holdStart < 0
-            ? '建立拉力'
-            : _below > 0
-            ? '低于下限'
-            : '维持目标';
-        if (_below >= 20) {
-          d.done = true;
-          d.result =
-              '维持 ${((tick + 1 - _below - _holdStart) / 10).toStringAsFixed(1)} 秒 · 目标 ${d.target.round()} N';
-        }
-        d.force = value;
-        d.trace.add(value);
-        if (d.trace.length > 160) d.trace.removeAt(0);
-      } else {
-        d.advance(
-          (d.n + 1) * 100,
-          measured: d.mode == 'mvc' || d.mode == 'short' ? peak : value,
-        );
-      }
+      advanceWindow(d, value, peak);
     }
     if (d.done) return;
     _last = n;
     _peak = math.max(_peak ?? n, n);
     d.force = n;
+  }
+
+  void advanceWindow(Demo d, double value, double peak) {
+    if (d.mode == 'hold') {
+      final tick = d.n++;
+      if (_holdStart < 0 && value >= d.target) _holdStart = tick;
+      _below = _holdStart >= 0 && value < d.target * .9 ? _below + 1 : 0;
+      d.phase = _holdStart < 0
+          ? '建立拉力'
+          : _below > 0
+          ? '低于下限'
+          : '维持目标';
+      if (_below >= 20) {
+        d.done = true;
+        d.result =
+            '维持 ${((tick + 1 - _below - _holdStart) / 10).toStringAsFixed(1)} 秒 · 目标 ${d.target.round()} N';
+      }
+      d.force = value;
+      d.trace.add(value);
+      if (d.trace.length > 160) d.trace.removeAt(0);
+    } else {
+      d.advance(
+        (d.n + 1) * 100,
+        measured: d.mode == 'mvc' || d.mode == 'short' ? peak : value,
+      );
+    }
   }
 }

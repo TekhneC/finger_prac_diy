@@ -21,6 +21,134 @@ Uint8List packet(List<ForcePoint> values) {
 }
 
 void main() {
+  testWidgets('scan displays short keys and truncates long keys', (
+    tester,
+  ) async {
+    final input = DynoInput()
+      ..selected = true
+      ..scanning = true;
+    input.devices.addAll({'abc': '短', '12345678': '长'});
+    await tester.pumpWidget(CupertinoApp(home: DevicePage(input)));
+    expect(find.text('短 · abc'), findsOneWidget);
+    expect(find.text('长 · 123456'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    input.dispose();
+  });
+
+  for (final action in ['lost', 'close', 'tare']) {
+    testWidgets('synchronous $action stops the current BLE packet', (
+      tester,
+    ) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        DynoInput.channel,
+        (_) async => true,
+      );
+      final input = DynoInput()
+        ..selected = true
+        ..name = '测试设备';
+      addTearDown(input.dispose);
+      var count = 0;
+      final subscription = input.readings.listen((_) {
+        if (++count != 1) return;
+        switch (action) {
+          case 'lost':
+            input.lost('连接中断');
+          case 'close':
+            input.close();
+          case 'tare':
+            input.tare();
+        }
+      });
+      addTearDown(subscription.cancel);
+      await input.handle(
+        MethodCall('packet', packet([(0, 1.0), (100000, 2.0)])),
+      );
+      expect(count, 1);
+      expect(input.connected, action == 'tare');
+      expect(input.selected, action != 'close');
+      expect(input.status, switch (action) {
+        'lost' => '连接中断',
+        'close' => '模拟模式',
+        _ => '正在去皮，请保持空载',
+      });
+      if (action != 'tare') expect(input.force, isNull);
+      await input.close();
+    });
+  }
+
+  testWidgets('volume follows external resets and accumulates rapid presses', (
+    tester,
+  ) async {
+    late MockStreamHandlerEventSink keys;
+    tester.binding.defaultBinaryMessenger.setMockStreamHandler(
+      const EventChannel('crimpquest/volume'),
+      MockStreamHandler.inline(
+        onListen: (_, sink) {
+          keys = sink;
+        },
+      ),
+    );
+    final force = ValueNotifier<double>(100);
+    addTearDown(force.dispose);
+    await tester.pumpWidget(
+      CupertinoApp(
+        home: ValueListenableBuilder<double>(
+          valueListenable: force,
+          builder: (_, n, _) =>
+              ManualForceBar(n, (value) => force.value = value),
+        ),
+      ),
+    );
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    keys.success(1);
+    keys.success(1);
+    await tester.pump();
+    expect(force.value, 150);
+    force.value = 0;
+    await tester.pump();
+    keys.success(1);
+    await tester.pump();
+    expect(force.value, 25);
+    for (final (external, displayed) in [(600.0, 500.0), (-1.0, 0.0)]) {
+      force.value = external;
+      await tester.pump();
+      expect(
+        tester.widget<CupertinoSlider>(find.byType(CupertinoSlider)).value,
+        displayed,
+      );
+    }
+    await tester.pumpWidget(const SizedBox());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets('ignore stale device taps after loss, rescan and double tap', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      DynoInput.channel,
+      (call) async {
+        calls.add(call.method);
+        return true;
+      },
+    );
+    final input = DynoInput();
+    await input.scan();
+    await input.handle(const MethodCall('found', ['old', '旧设备']));
+    await input.handle(const MethodCall('lost', '连接已失效'));
+    await input.connect('old');
+    expect(input.status, '连接已失效');
+    await input.scan();
+    await input.connect('old');
+    expect(input.scanning, isTrue);
+    await input.handle(const MethodCall('found', ['new', '新设备']));
+    await input.connect('new');
+    await input.connect('new');
+    expect(input.name, '新设备');
+    expect(calls.where((op) => op == 'connect'), hasLength(1));
+    input.dispose();
+  });
+
   testWidgets(
     'F80 skips simulator defaults, freezes two real targets and excludes interrupted PB',
     (tester) async {
@@ -46,8 +174,10 @@ void main() {
               .text,
           isEmpty,
         );
-        await tester.enterText(field, side == '右手' ? '250' : '200');
+        await tester.enterText(field, side == '右手' ? '200' : '160');
       }
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('include-warmup')));
       await tester.pump();
       await tester.tap(find.text('开始实测训练'));
       await tester.pump();
@@ -170,7 +300,9 @@ void main() {
       expect(input.ready, isFalse);
       for (int i = 11; i <= 21; i++) {
         await send(100000 * i, 0);
+        if (i < 19) expect(input.status, '正在去皮，请保持空载');
       }
+      expect(input.status, '空载稳定');
       await tester.pumpWidget(
         CupertinoApp(
           home: TrainingPage(project: Project.live, input: input),
