@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {clamp} from './game.js';
 import {blank,cork,winding} from './finish.js';
+import {rodRain} from './rod-rain.js';
 const V=T.Vector3,Y=new V(0,1,0),P=Math.PI;
 const metal=(color,metalness=.62,roughness=.29)=>new T.MeshStandardMaterial({color,metalness,roughness});
 function part(parent,geo,mat,x=0,y=0,z=0){
@@ -62,7 +63,8 @@ function strand(root,count,color,alpha){
   attr.line=obj;
   obj.frustumCulled=false;root.add(obj);return attr;
 }
-export function rod(scene,camera){
+export function rod(parent,camera){
+  const scene=new T.Group();scene.name='rod';parent.add(scene);
   const black=metal(0x1b252c,.68,.28),brass=metal(0xda9b4e,.86,.25),silver=metal(0xb1b7bd,.86,.22);
   const {h,spindle,crank}=handle(black,brass,silver);scene.add(h);
   const count=64,wrap=winding(),ceramic=metal(0x1b1c26,.38,.18);
@@ -85,6 +87,10 @@ export function rod(scene,camera){
   const thread=strand(scene,guides.length+1,0xe9e8cf,.77), line=strand(scene,42,0xfff8e4,.87);
   const points=Array.from({length:count+1},()=>new V());
   const updateBlank=blank(scene,points,radius);
+  scene.traverse(o=>{
+    if(o.isMesh)o.material.defines.FISHING_ROD=1;
+  });
+  const droplets=rodRain(scene,h,points,radius);
   const axis=new V(),base=new V(),end=new V(),p=new V(),tip=new V();
   const normal=new V(),cross=new V(),basis=new T.Matrix4(),down=new V(0,-1,0);
   function align(obj,v){
@@ -95,7 +101,8 @@ export function rod(scene,camera){
     const k=2*z*Math.tan(camera.fov*P/360);
     out.set((x-.5)*k*camera.aspect,camera.position.y+(.59-y)*k,-z);
   }
-  return function(t,dt,target,load,lift,shake,reel,stow,ready,tow,day){
+  return function(t,dt,target,load,lift,shake,reel,stow,ready,tow,env,motion,live){
+    const {day}=env.light;
     const a=Math.min(1,camera.aspect/1.65), drift=Math.sin(.94*t)*.004;
     const side=clamp(target.x/-target.z,-.42,.42);
     screen(base,.5+.346/a+stow*.52,.826+drift+stow*.25,.62);
@@ -111,6 +118,7 @@ export function rod(scene,camera){
     }
     updateBlank();
     h.position.copy(base);align(h,axis.subVectors(points[1],base).normalize());
+    droplets(env,live);
     crank.rotation.x+=dt*reel*6;spindle.rotation.y+=dt*reel*12;
     p.set(0,.122,.06).applyQuaternion(h.quaternion).add(base);
     thread.setXYZ(0,p.x,p.y,p.z);
@@ -122,11 +130,19 @@ export function rod(scene,camera){
     });
     thread.needsUpdate=true;
     if(tow)tow(tip,target);
-    const sag=Math.min(.31,Math.max(.015,(tip.y-target.y)*.10))*(1-clamp(load*1.97))*(1-.91*ready);
+    let sag=Math.min(.31,Math.max(.015,(tip.y-target.y)*.10))*(1-clamp(load*1.97))*(1-.91*ready);
+    if(motion){
+      // Limit slack by the projected span, especially when the tackle
+      // crosses the tip in depth. A long 3D curve can double back on screen.
+      const span=Math.hypot(tip.x/tip.z-target.x/target.z,
+        (tip.y-camera.position.y)/tip.z-(target.y-camera.position.y)/target.z);
+      sag=Math.min(sag+motion.sag,.23*span*Math.min(-tip.z,-target.z));
+    }
     for(let i=0;i<42;i++){
       const u=i/41;
       p.lerpVectors(tip,target,u);
       p.y-=sag*4*u*(1-u);
+      if(motion)p.x-=.11*sag*4*u*(1-u);
       line.setXYZ(i,p.x,p.y,p.z);
     }
     thread.line.material.opacity=.26+.32*day;

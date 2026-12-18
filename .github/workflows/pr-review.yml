@@ -19,9 +19,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Run core unit tests
+      - name: Install test dependencies
         working-directory: web/grip-fishing
-        run: node --test tests/core.test.mjs
+        run: npm install --omit=dev --ignore-scripts --no-package-lock --no-audit --no-fund
+      - name: Run core and F80 unit tests
+        working-directory: web/grip-fishing
+        run: npm test
 
   ai-review:
     permissions:

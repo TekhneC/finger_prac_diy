@@ -1,4 +1,4 @@
-import {build} from 'esbuild';
+import {bundle} from '../study/bundle.mjs';
 import {chromium} from 'playwright-core';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
@@ -8,13 +8,15 @@ import assert from 'node:assert/strict';
 const width=Number(process.env.WIDTH||1920),height=Math.round(width*9/16);
 const rounds=Number(process.env.ROUNDS||4),frames=Number(process.env.FRAMES||150);
 const transitions=Boolean(process.env.TRANSITIONS);
-const {outputFiles:[bundle]}=await build({stdin:{resolveDir:process.cwd(),contents:`
+const script=await bundle(`
   import {world} from './src/scene.js';
   import {Environment,weatherPresets} from './src/environment.js';
+  import {createMountains} from './src/mountains.js';
+  window.ready=(async()=>{
   window.presets=weatherPresets;
   const environment=new Environment({clock:()=>6.5,seed:37});
-  window.draw=world(document.querySelector('canvas'),{fixedResolution:true,initialWeather:'original',environment});
-`},bundle:true,write:false,loader:{'.png':'dataurl'}});
+  window.draw=world(document.querySelector('canvas'),{fixedResolution:true,initialWeather:'original',environment,peak:await createMountains()});
+  })();`,true,true);
 const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'})});
 const errors=[];
 try{
@@ -22,7 +24,8 @@ try{
   page.on('pageerror',e=>{console.error(e);errors.push(e.message)});
   page.on('console',e=>{if(e.type()==='error'){console.error(e.text());errors.push(e.text())}});
   await page.setContent('<style>body{margin:0}canvas{display:block}</style><canvas></canvas>');
-  await page.addScriptTag({content:bundle.text});
+  await page.addScriptTag({content:script});
+  await page.evaluate(()=>window.ready);
   await page.waitForTimeout(800);
   const device=await page.evaluate(()=>{
     const g=window.gl=document.querySelector('canvas').getContext('webgl2');

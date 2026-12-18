@@ -1,21 +1,29 @@
-import {build} from 'esbuild';
+import {bundle} from '../study/bundle.mjs';
 import {chromium} from 'playwright-core';
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 fs.mkdirSync('test-output',{recursive:true});
 // Drive only the renderer with repeatable inputs and fixed time steps.
-const {outputFiles:[bundle]}=await build({stdin:{resolveDir:process.cwd(),contents:`
+const script=await bundle(`
 import {world} from './src/scene.js';
+import {catchFish} from './src/catch.js';
 import {Environment} from './src/environment.js';
+import {createMountains} from './src/mountains.js';
+window.ready=(async()=>{
 const environment=new Environment({clock:()=>12,seed:37});
-const draw=world(document.querySelector('canvas'),{fixedResolution:true,environment});
+const draw=world(document.querySelector('canvas'),{fixedResolution:true,environment,peak:await createMountains()});
 window.environment=environment;
 window.weather=draw.setWeather;
 window.sway=draw.setSway;
 window.setGlow=draw.setCatchGlow;
+window.paintCatch=(species,size,morph,completion,lit)=>{
+  const fish=catchFish(completion,.85,{species,size,morph,mass:.4,condition:.5});
+  if(!lit)fish.glow={...fish.glow,intensity:0};
+  draw(0,'catch',0,1,0,()=>{},{fish});
+};
 window.paint=(dt,phase,clock,progress=0,load=0)=>draw(dt,phase,clock,progress,load,()=>{});
-`},bundle:true,write:false,loader:{'.png':'dataurl'}});
+})();`,true,true);
 const browser=await chromium.launch({...(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),args:['--enable-unsafe-swiftshader']});
 try{
   const w=process.env.WIND?1920:Number(process.env.WIDTH)||1440;
@@ -24,7 +32,8 @@ try{
   p.on('pageerror',e=>{console.error(e);errors.push(e.message)});
   p.on('console',e=>{if(e.type()==='error'){console.error(e.text());errors.push(e.text())}});
   await p.setContent('<style>body{margin:0}canvas{display:block;width:100vw;height:100vh}</style><canvas></canvas>');
-  await p.addScriptTag({content:bundle.text});
+  await p.addScriptTag({content:script});
+  await p.evaluate(()=>window.ready);
   await p.waitForTimeout(750);
   if(process.env.WIND){
     // Track the top 25 dark pixels of the right-bank spruce against the
@@ -117,6 +126,33 @@ try{
   console.log('Glow pixel fraction (catch, jump, home)',glowPixels);
   assert.ok(glowPixels[0]>.01&&glowPixels[0]<.4);
   assert.equal(glowPixels[1],0);assert.equal(glowPixels[2],0);
+  // Check actual pixels with the production fish selection and glow gain.
+  // A nonzero setting alone does not guarantee a visible edge in sunlight.
+  const fractions=await p.evaluate(()=>{
+    const gl=document.querySelector('canvas').getContext('webgl2');
+    const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight;
+    const off=new Uint8Array(w*h*4),on=new Uint8Array(off.length);
+    const results=[];
+    for(const hour of [12,22]){
+      window.environment.setTime('manual',hour,0);
+      window.paint(.1,'catch',0,1);
+      for(const species of [.15,.64,.95]){
+        for(const [size,morph,completion] of [[.9,.99,1],[0,.99,1],[.9,0,1],[.9,.99,.3]]){
+          if(species>.9&&completion<1)continue;
+          for(const data of [off,on]){
+            window.paintCatch(species,size,morph,completion,data===on);
+            gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,data);
+          }
+          let n=0;
+          for(let i=0;i<off.length;i+=4)if(on[i]-off[i]>16)n++;
+          results.push(n/(w*h));
+        }
+      }
+    }
+    return results;
+  });
+  console.log('Catch glow, minimum lit pixel fraction across',fractions.length,'cases',Math.min(...fractions));
+  assert.ok(fractions.every(f=>f>.003&&f<.4));
   assert.deepEqual(errors,[]);
   }
 }finally{await browser.close()}

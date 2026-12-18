@@ -70,6 +70,7 @@ function spruce(){
 const vertexShader=`
   uniform float time;
   uniform float swayScale;
+  uniform float crosswind;
   uniform float seed;
   uniform vec4 skyLight;
   uniform vec3 terrainLight;
@@ -103,8 +104,12 @@ const vertexShader=`
     float local=randomWave(.58*time+phase*19.);
     float front=randomWave(.33*time-origin.x*.068+origin.z*.025);
     float wave=1.95*time-origin.x*.045-origin.z*.02+.31*(local-.5);
-    float gust=min(1.72,swayScale*(.46+.50*front+.37*local));
-    float sway=gust*(.043*sin(wave)+.016*sin(wave*1.75+phase*.22)+.019);
+    float strength=.46+.50*front+.37*local;
+    float gust=min(1.72,swayScale*strength);
+    // All crowns bend downwind. Stagger the oscillation of each trunk and
+    // its spring-back without reversing the overall direction of the grove.
+    float lean=clamp(crosswind*strength,-1.85,1.85);
+    float sway=.040*lean+gust*(.019*sin(wave)+.009*sin(wave*1.75+phase*.22));
     float tip=max(0.,uv.x);
     float flutter=.010*tip*gust*sin(4.4*time+phase+h*29.-tip*1.2);
     float lag=.009*tip*gust*sin(wave-.7+phase*.23);
@@ -130,6 +135,7 @@ const vertexShader=`
     tint=mix(tint,vec3(.043,.117,.147)+glow*vec3(.62,.24,.065),mist);
     tint=mix(tint,tint*vec3(.34,.35,.49)+vec3(.005,.009,.017),dusk);
     vec3 night=vec3(.001,.003,.007)+vec3(.018,.043,.091)*dot(tint,vec3(.26,.64,.1));
+    tint=mix(tint,grey*vec3(.71,.84,.98),.48*smoothstep(.54,.93,cloudiness));
     tint=mix(night,tint,skyLight.x)*(1.-.49*smoothstep(.46,1.,cloudiness));
   }`;
 const fragmentShader=`
@@ -145,7 +151,8 @@ const fragmentShader=`
   }`;
 export function forest(renderer,lightingUniforms){
   const scene=new T.Scene(),camera=new T.Camera(),rand=random(4802);
-  const uniforms={...lightingUniforms,time:{value:0},seed:{value:0},branches:{value:needles()},swayScale:{value:1}};
+  const uniforms={...lightingUniforms,time:{value:0},seed:{value:0},branches:{value:needles()},
+    swayScale:{value:1},crosswind:{value:0}};
   const material=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,side:T.DoubleSide});
   const trees=[];
   // Layout measured against the lake plate in pixels. Vary the actual depth
@@ -177,11 +184,12 @@ export function forest(renderer,lightingUniforms){
   const buffer=new T.WebGLRenderTarget(1,1,{samples:4});
   return {
     map:buffer.texture,trees:trees.length,triangles:trees.length*mesh.geometry.index.count/3,
-    render(t,size,crop,scale,seed){
+    render(t,size,crop,scale,seed,wind){
       const w=Math.min(2432,Math.round(size.x/crop.x));
       buffer.setSize(Math.round(w*.56),Math.round(w*.59/1.775));
       uniforms.time.value=t;
       uniforms.swayScale.value=scale;
+      uniforms.crosswind.value=wind;
       uniforms.seed.value=seed;
       renderer.setRenderTarget(buffer);renderer.render(scene,camera);
     }

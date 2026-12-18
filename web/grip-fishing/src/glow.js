@@ -54,8 +54,12 @@ export function catchGlow(scene,camera,renderer,fish){
       uniform float strength;
       void main(){
         vec2 halo=texture2D(blurred,st).rg;
-        float outside=1.-smoothstep(.08,.88,texture2D(mask,st).a);
-        float amount=dot(halo,vec2(.22,.29))*outside*strength;
+        // The broad halo can wash out against bright mountain ridges.
+        // Keep a narrow band on the fish side of the same moving outline.
+        float inside=smoothstep(.08,.88,texture2D(mask,st).a);
+        float outer=dot(halo,vec2(.46,.43));
+        float inner=.52*(1.-halo.r);
+        float amount=mix(outer,inner,inside)*strength;
         gl_FragColor=vec4(tint,amount);
         #include <colorspace_fragment>
       }
@@ -72,8 +76,8 @@ export function catchGlow(scene,camera,renderer,fish){
     gain=T.MathUtils.clamp(intensity,0,2);
   }
   function render(reveal,day){
-    const lifted=T.MathUtils.smoothstep(reveal,.73,1);
-    strength.value=gain*lifted*(.84+.16*day);
+    const lifted=T.MathUtils.smoothstep(reveal,.56,.98);
+    strength.value=gain*lifted*(.64+.36*day);
     fish.glow.fill.value=lifted*.30*(1-day);
     bloom.visible=strength.value>.001;
     if(!bloom.visible)return;

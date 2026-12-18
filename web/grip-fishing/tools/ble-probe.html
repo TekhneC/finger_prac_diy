@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CrimpQuest Minimal BLE Probe (No Three.js)</title>
+<style>
+  body{font-family:system-ui,-apple-system,Segoe UI,sans-serif;max-width:860px;margin:24px auto;padding:0 16px;background:#0f172a;color:#e2e8f0;line-height:1.5}
+  h1{font-size:20px;margin:0 0 8px}
+  .sub{color:#94a3b8;font-size:13px;margin-bottom:16px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+  button{padding:8px 14px;border-radius:8px;border:1px solid #334155;background:#1e293b;color:#f8fafc;cursor:pointer;font-size:14px}
+  button:hover:not(:disabled){background:#334155}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:#0284c7;border-color:#0369a1}
+  button.primary:hover:not(:disabled){background:#0369a1}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:16px}
+  .card{background:#1e293b;border:1px solid #334155;border-radius:10px;padding:12px}
+  .k{font-size:12px;color:#94a3b8}
+  .v{font-size:20px;font-weight:600;margin-top:4px;font-variant-numeric:tabular-nums}
+  .ok{color:#4ade80}.warn{color:#fbbf24}.bad{color:#f87171}
+  pre{background:#020617;border:1px solid #1e293b;border-radius:10px;padding:12px;font-size:12px;overflow:auto;max-height:240px;margin:0}
+</style>
+</head>
+<body>
+<h1>CrimpQuest 最小 BLE 接收探针（无 Three.js / 无 WebGL）</h1>
+<div class="sub">用于 A/B 对比实验 D：完全隔离 3D 渲染与游戏逻辑，仅测量 Chrome Web Bluetooth 收包、缺口、重复、乱序及相对排队延迟。</div>
+<div class="bar">
+  <button id="connect" class="primary">连接 Progressor_DIY</button>
+  <button id="stop" disabled>停止并断开</button>
+  <button id="reset" disabled>清空统计</button>
+  <button id="export" disabled>导出诊断 CSV</button>
+</div>
+<div class="grid">
+  <div class="card"><div class="k">状态 / 运行时长</div><div class="v" id="status">未连接</div></div>
+  <div class="card"><div class="k">有效采样率 / 包率</div><div class="v" id="rate">—</div></div>
+  <div class="card"><div class="k">每包样本 / 实时拉力</div><div class="v" id="pack">—</div></div>
+  <div class="card"><div class="k">网页收包间隔 P95 / Max</div><div class="v" id="rxGap">—</div></div>
+  <div class="card"><div class="k">设备跨包间隔 Max</div><div class="v" id="devGap">—</div></div>
+  <div class="card"><div class="k">超 100ms / 超 250ms 缺口</div><div class="v" id="gaps">—</div></div>
+  <div class="card"><div class="k">重复 / 乱序 / &lt;1ms 突发</div><div class="v" id="anom">—</div></div>
+  <div class="card"><div class="k">相对排队延迟 P50 / Max</div><div class="v" id="qLat">—</div></div>
+</div>
+<div class="card" style="margin-bottom:12px">
+  <div class="k">固件 0x7F 诊断遥测（需在串口发送 <code>diag</code> 开启，默认关闭）</div>
+  <div id="fwDiag" style="margin-top:6px;font-size:13px;color:#cbd5e1">尚未收到 0x7F 遥测包（标准 Tindeq 模式）</div>
+</div>
+<pre id="log"></pre>
+<script>
+const SVC='7e4e1701-1ea6-40c9-9dcc-13d34ffead57';
+const DATA='7e4e1702-1ea6-40c9-9dcc-13d34ffead57';
+const CTRL='7e4e1703-1ea6-40c9-9dcc-13d34ffead57';
+const $=id=>document.getElementById(id);
+const log=msg=>{const el=$('log');el.textContent='['+new Date().toLocaleTimeString()+'] '+msg+'\n'+el.textContent.slice(0,8000)};
+
+let device=null,dataChar=null,ctrlChar=null,timer=null;
+let state=null;
+
+function resetState(){
+  state={
+    t0:null,lastRx:null,lastDevUs:null,prevPkt:null,
+    pkts:0,samples:0,lastN:0,lastKg:0,
+    dups:0,ooo:0,gap100:0,gap250:0,burstUnder1ms:0,
+    maxDevBetween:0,maxDevWithin:0,
+    rxGaps:[],relOffsets:[],minOffset:Infinity,
+    fw:null,
+    csvRows:['session,type,end_ms,interval_ms,first_us,last_us,between_us,within_max_us,samples,alert,hidden,context,longtask_supported,overwritten']
+  };
+  render();
+}
+resetState();
+
+function parseWeight(view){
+  if(view.byteLength<2||view.getUint8(0)!==1)return [];
+  const len=view.getUint8(1);
+  if(!len||len%8||view.byteLength!==len+2)throw Error('bad packet len='+view.byteLength);
+  const out=[];
+  for(let i=2;i<len+2;i+=8)out.push({kg:view.getFloat32(i,true),us:view.getUint32(i+4,true)});
+  return out;
+}
+function parseDiag(view){
+  if(view.byteLength!==20||view.getUint8(0)!==0x7f||view.getUint8(1)!==18)return null;
+  return {
+    pktSeq:view.getUint32(2,true),samplesTotal:view.getUint32(6,true),
+    txConfOk:view.getUint32(10,true),txErr:view.getUint16(14,true),
+    congest:view.getUint16(16,true),connIntMs:view.getUint16(18,true)*1.25
+  };
+}
+
+function onValue(e){
+  const now=performance.now();
+  const view=e.target.value;
+  const diag=parseDiag(view);
+  if(diag){
+    state.fw=diag;
+    state.csvRows.push([1,'fw',now,diag.connIntMs,diag.pktSeq,diag.samplesTotal,diag.txConfOk,diag.txErr,diag.congest,0,+document.hidden,0,0,0].join(','));
+    return;
+  }
+  const rows=parseWeight(view);
+  if(!rows.length)return;
+  const prev=state.prevPkt;
+  if(prev&&prev.length===rows.length&&rows.every((r,i)=>r.us===prev[i].us&&r.kg===prev[i].kg)){
+    state.dups++;
+    state.csvRows.push([1,'dup',now,'',rows[0].us,rows.at(-1).us,'','',rows.length,0,+document.hidden,0,0,0].join(','));
+    return;
+  }
+  state.prevPkt=rows;
+  if(state.t0===null)state.t0=now;
+  const rxGap=state.lastRx===null?null:now-state.lastRx;
+  if(rxGap!==null){
+    state.rxGaps.push(rxGap);
+    if(state.rxGaps.length>20000)state.rxGaps.shift();
+    if(rxGap<1)state.burstUnder1ms++;
+  }
+  const first=rows[0].us,end=rows.at(-1).us;
+  const between=state.lastDevUs===null?null:first-state.lastDevUs;
+  let within=0;
+  for(let i=1;i<rows.length;i++)within=Math.max(within,rows[i].us-rows[i-1].us);
+  if(between!==null){
+    if(between<=0)state.ooo++;
+    if(between>state.maxDevBetween)state.maxDevBetween=between;
+    if(between>100000)state.gap100++;
+    if(between>250000){state.gap250++;log('GAP >250ms: between='+(between/1000).toFixed(2)+' ms, rxGap='+(rxGap??0).toFixed(1)+' ms')}
+  }
+  if(within>state.maxDevWithin)state.maxDevWithin=within;
+  const off=now-first/1000;
+  if(off<state.minOffset)state.minOffset=off;
+  state.relOffsets.push(off);
+  if(state.relOffsets.length>20000)state.relOffsets.shift();
+
+  state.pkts++;
+  state.samples+=rows.length;
+  state.lastN=rows.length;
+  state.lastKg=rows.at(-1).kg;
+  state.lastRx=now;
+  state.lastDevUs=end;
+  const alert=+(rxGap>100||between>100000||within>100000||(between!==null&&between<=0));
+  if(state.csvRows.length<200000){
+    state.csvRows.push([1,'packet',now,rxGap??'',first,end,between??'',within,rows.length,alert,+document.hidden,alert,0,0].join(','));
+  }
+}
+
+function pct(arr,p){
+  if(!arr.length)return 0;
+  const s=arr.slice().sort((a,b)=>a-b);
+  return s[Math.min(s.length-1,Math.floor(s.length*p))];
+}
+
+function render(){
+  const s=state;
+  const dur=s.t0&&s.lastRx?(s.lastRx-s.t0)/1000:0;
+  $('status').textContent=device?.gatt.connected?(dur.toFixed(1)+' s'):'未连接';
+  $('rate').textContent=dur>0.2?((s.samples/dur).toFixed(1)+' Hz / '+(s.pkts/dur).toFixed(1)+' p/s'):'—';
+  $('pack').textContent=s.pkts?(s.lastN+' / '+s.lastKg.toFixed(2)+' kg'):'—';
+  $('rxGap').textContent=s.rxGaps.length?(pct(s.rxGaps,.95).toFixed(1)+' / '+Math.max(...s.rxGaps).toFixed(1)+' ms'):'—';
+  $('devGap').textContent=s.pkts>1?((s.maxDevBetween/1000).toFixed(2)+' ms'):'—';
+  $('devGap').className='v '+(s.maxDevBetween>250000?'bad':s.maxDevBetween>100000?'warn':'ok');
+  $('gaps').textContent=s.gap100+' / '+s.gap250;
+  $('gaps').className='v '+(s.gap250>0?'bad':s.gap100>0?'warn':'ok');
+  const bPct=s.rxGaps.length?(100*s.burstUnder1ms/s.rxGaps.length).toFixed(1)+'%':'—';
+  $('anom').textContent=s.dups+' / '+s.ooo+' / '+bPct;
+  if(s.relOffsets.length>5){
+    const lats=s.relOffsets.map(v=>v-s.minOffset);
+    $('qLat').textContent=pct(lats,.5).toFixed(1)+' / '+Math.max(...lats).toFixed(1)+' ms';
+  }else $('qLat').textContent='—';
+  if(s.fw){
+    const d=s.fw;
+    const diff=Math.max(0,d.pktSeq-s.pkts);
+    const lossPct=d.pktSeq?(100*diff/d.pktSeq).toFixed(3):'0.000';
+    $('fwDiag').textContent=`固件发包=${d.pktSeq} | 网页收包=${s.pkts} | 精确缺包=${diff} (${lossPct}%) | 固件采样=${d.samplesTotal} | confOk=${d.txConfOk} | err=${d.txErr} | 拥塞=${d.congest} | CI=${d.connIntMs.toFixed(2)} ms`;
+  }
+}
+
+$('connect').onclick=async()=>{
+  try{
+    if(!navigator.bluetooth)throw Error('当前浏览器不支持 Web Bluetooth');
+    resetState();
+    log('正在请求选择 BLE 设备...');
+    device=await navigator.bluetooth.requestDevice({filters:[{services:[SVC]},{name:'Progressor_DIY'}],optionalServices:[SVC]});
+    device.addEventListener('gattserverdisconnected',()=>{
+      log('设备已断开');
+      $('stop').disabled=true;$('connect').disabled=false;
+    });
+    const server=await device.gatt.connect();
+    const svc=await server.getPrimaryService(SVC);
+    dataChar=await svc.getCharacteristic(DATA);
+    ctrlChar=await svc.getCharacteristic(CTRL);
+    dataChar.addEventListener('characteristicvaluechanged',onValue);
+    await dataChar.startNotifications();
+    await ctrlChar.writeValueWithResponse(Uint8Array.of(0x65));
+    log('已连接并发送 0x65 启动测量');
+    $('connect').disabled=true;$('stop').disabled=false;$('reset').disabled=false;$('export').disabled=false;
+    clearInterval(timer);
+    timer=setInterval(render,500);
+  }catch(err){
+    log('连接失败: '+err.message);
+  }
+};
+$('stop').onclick=async()=>{
+  try{if(ctrlChar&&device?.gatt.connected)await ctrlChar.writeValueWithResponse(Uint8Array.of(0x66))}catch{}
+  if(device?.gatt.connected)device.gatt.disconnect();
+  clearInterval(timer);render();
+};
+$('reset').onclick=()=>{resetState();log('已清空本地统计')};
+$('export').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([state.csvRows.join('\r\n')],{type:'text/csv;charset=utf-8'}));
+  const a=document.createElement('a');a.download='BLEProbe-'+Date.now()+'.csv';a.href=url;a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),3000);
+};
+</script>
+</body>
+</html>

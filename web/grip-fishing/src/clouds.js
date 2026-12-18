@@ -59,8 +59,9 @@ void main(){
   float lunar=skyLight.w*exp(-length((uv-moonPos)*vec2(1.7,1.))*6.);
   float storm=smoothstep(.54,1.,cloudiness);
   float lightX=(sunPos.x-.5)*skyLight.z+(moonPos.x-.5)*skyLight.w;
-  vec3 light=mix(vec3(.86,.93,.99),vec3(1.,.465,.167),min(1.,gold*1.65));
-  vec3 dark=mix(vec3(.242,.331,.49),vec3(.787,.30,.235),gold);
+  float litGold=gold*(1.-.82*storm);
+  vec3 light=mix(vec3(.86,.93,.99),vec3(1.,.465,.167),min(1.,litGold*1.65));
+  vec3 dark=mix(vec3(.242,.331,.49),vec3(.787,.30,.235),litGold);
   light=mix(vec3(.054,.085,.168)+lunar*.34,light,day)*(1.-.44*storm);
   dark=mix(vec3(.005,.010,.029),dark,day)*(1.-.49*storm);
   // Sheared high-altitude streaks, flowing independently of the lower deck.
@@ -74,22 +75,49 @@ void main(){
   vec3 colour=sky;
 `;
 const layers=`
-  // Projected wisps and cumulus, with wind shear and changing illumination.
-  vec2 p=vec2(q.x,1.)*vec2(11.,20.)/(q.y+.67);
-  p-=vec2(.132,.026)*time;
-  p+=vec2(fBm(p*.68),fBm(p*.92+time*.023))*1.34;
-  float density=fBm(p);
-  float lit=fBm(p+vec2(lightX*.55,.16));
-  float edge=clamp((density-lit)*3.2+.43,0.,1.);
-  float cover=smoothstep(.46,.688,density+.41*(cloudiness-.4));
-  vec3 clouds=mix(dark,light,clamp(edge+.29-.4*(density-.5),0.,1.));
-  colour=mix(sky,clouds,cover*(.67+.30*storm));
-  clearView*=1.-cover;
+  // A continuous low deck replaces the broken summer clouds in overcast
+  // weather. Large billows drift independently of the thinner, lower wisps.
+  float deck=smoothstep(.53,.89,cloudiness);
+  if(deck<1.){
+    vec2 p=vec2(q.x,1.)*vec2(11.,20.)/(q.y+.67);
+    p-=vec2(.132,.026)*time;
+    p+=vec2(fBm(p*.68),fBm(p*.92+time*.023))*1.34;
+    float density=fBm(p);
+    float lit=fBm(p+vec2(lightX*.55,.16));
+    float edge=clamp((density-lit)*3.2+.43,0.,1.);
+    float cover=smoothstep(.46,.688,density+.41*(cloudiness-.4));
+    vec3 cumulus=mix(dark,light,clamp(edge+.29-.4*(density-.5),0.,1.));
+    colour=mix(sky,cumulus,cover*(.67+.30*storm));
+    clearView*=1.-cover;
+  }
+  if(deck>0.){
+    vec2 plane=vec2(q.x,1.)/(q.y+.69);
+    vec2 windward=plane*vec2(3.4,6.7)-time*vec2(.037,.012);
+    vec2 warp=texture2D(wind,windward*.0043+vec2(.35,.7)).gb-.5;
+    vec2 p=windward+warp*.73;
+    float mass=fBm(p);
+    float facing=fBm(p+vec2(.41*lightX,.21));
+    float folds=fBm(plane*vec2(7.8,19.)+warp*1.63+mass*.71-time*vec2(.125,.018));
+    float altitude=smoothstep(.58,1.05,uv.y);
+    float depth=clamp(.55+(mass-.5)*1.53+(folds-.5)*.68+(mass-facing)*.56,.02,1.);
+    vec3 grey=mix(vec3(.46,.55,.63),vec3(.073,.105,.154),depth);
+    grey*=1.-.39*altitude;
+    grey=mix(grey,vec3(.37,.43,.50),.53*(1.-altitude));
+    // Filter low sunlight through the deck, with no blue holes or bright
+    // baked-in orange rims at either end of the day.
+    float lightPath=exp(-abs(uv.x-sunPos.x)*3.9-abs(uv.y-sunPos.y)*4.1);
+    grey*=1.-.42*skyLight.y;
+    grey+=skyLight.y*lightPath*(.38+.92*(1.-depth))*vec3(.305,.125,.046);
+    vec3 blueHour=vec3(.004,.009,.022)+grey*vec3(.036,.065,.128)
+      +lunar*vec3(.018,.032,.055);
+    colour=mix(colour,mix(blueHour,grey,day),deck);
+    clearView*=1.-deck;
+  }
 `;
 const disk=`
   // Forward scattering through thin cloud. Storm clouds hide the disk.
   float d=length((uv-sunPos)*vec2(1.775,1.));
-  float glow=skyLight.z*(1.-storm);
+  float glow=skyLight.z*(1.-storm)*(1.-smoothstep(.63,.89,cloudiness));
   colour+=glow*mix(vec3(.92,.91,.82),vec3(1.,.48,.098),skyLight.y)
     *(.30*exp(-d*14.)+.53*exp(-d*35.));
   colour=mix(colour,vec3(1.,.994,.947),glow*(1.-smoothstep(.018,.021,d))*.96);
